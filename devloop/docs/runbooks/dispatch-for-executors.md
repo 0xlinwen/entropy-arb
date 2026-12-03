@@ -21,7 +21,7 @@ printf %s "$payload" | openssl dgst -sha256 -sign <(printf %s "$DEVLOOP_SIGNING_
 
 带同样参数 + `ts` + `signature` 再调一次即提交；参数被改过，签名在执行端验不过。`ts` 超过 10 分钟拒绝，重新第一步。一个工具要签多处时 `sign_payload` / `signature` 是同样顺序的列表。
 
-远程服务不改自己的仓库和本机状态：`ship` 直接拒绝（远程合并由 CLD-1588 实现）；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
+远程 `ship` 不跑本机 git：两步签一条【合并任务】发到 `/acme/devloop` 的运维话题（令牌要有这个工作区的访问权），由 repo-host 合并。参数 `id`、`workspace`；`commit`（完整 40 位，默认取最新独立审计的 head）和 `repo`（默认 `0xlinwen/<项目名>`）可选；`batch` / `ready` / `merged` / `pr` 只在本机跑。第二步返回 `thread`、`result`（已发合并指令，等回执）和 `receipt`；回执看该运维话题：`【合并任务·回执】<任务号> ok <合并提交号>` 或 `fail <原因>`（面板或 `message.list`）。前提：repo-host 的信任名单给这把派发方钥匙 `allow` 含 `merge`。远程服务不改本机仓库和状态；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
 
 ## 命令行调用
 
