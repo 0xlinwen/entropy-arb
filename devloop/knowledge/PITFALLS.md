@@ -48,3 +48,14 @@
 - task: 
 - author: lead
 - date: 2026-11-15
+
+## P-010 TERM=dumb 时 rich 忽略显式 width，宽表断言会失败
+- module: global
+- tags: rich,test,terminal
+- symptom: `tests/test_dashboard.py::test_renders_key_numbers` 在本机 `TERM=dumb` 下报 `AssertionError: 'sell_entropy' missing from render`；渲染里 direction 列被截成 `sell_e…`；同一提交 `TERM=xterm-256color` 时 29/29 通过。
+- cause: 测试的 `Console(record=True, width=120, force_terminal=True)` 只给 width 不给 height；rich 15.0.0 的 `Console.size` 在 `is_dumb_terminal` 为真时先返回 80×25，显式 width 不生效（width 与 height 同时给才走短路）。
+- fix: 跑测试前设 `TERM=xterm-256color`（或 `env -u TERM`）；不改测试与 dashboard 代码。
+- guard: 文字提醒（④）：代码层修法是给 Console 同时传 height，属测试改动、本任务不改；CI 固定 `TERM=xterm-256color` 跑全量。
+- task: CLD-0003-r2
+- author: lead
+- date: 2026-12-03

@@ -1,14 +1,14 @@
 # 环境事实
 
-> 这个代码仓库的运行环境。执行者靠它知道怎么构建、测试、启动；不知道的留空，不要猜。
+> 这个代码仓库的运行环境。执行者靠它知道怎么构建、测试、启动；不知道的写“待补充”，不要猜。
 
 | 项 | 值 |
 | --- | --- |
 | 平台 | macOS（本机直跑，Python 由 pyenv 提供） |
-| 语言与版本 | Python 3.11（实测 3.11.11；系统自带的 3.9 下 `asyncio` 相关测试会失败，不要用） |
-| 依赖安装 | `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest`（`.venv/` 已被 `.gitignore` 忽略；实盘另加 `requirements-live.txt`） |
-| 测试 | `.venv/bin/python -m pytest -q tests`（基线实测：28 通过 / 1 失败，失败的是 `tests/test_dashboard.py::test_renders_key_numbers`，与本机环境无关） |
-| 启动 | 采集：`.venv/bin/python main.py --record-only --symbol SNDK --hedge lighter-rh`（无需密钥）<br>分析：`.venv/bin/python tools/analyze.py`<br>实盘：`.venv/bin/python main.py --symbol SNDK --hedge lighter-rh`（**真金白银**，需先填 `.env`，不加 `--record-only` 就会真实下单） |
+| 语言与版本 | Python 3.11.11（实测 `.venv/bin/python -V`）；PATH 上的 `python3` 是 3.9.6，建 venv 用 `/Users/mac/.pyenv/versions/3.11.11/bin/python3.11` |
+| 依赖安装 | `/Users/mac/.pyenv/versions/3.11.11/bin/python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest`（`.venv/` 已被 `.gitignore` 忽略；实盘另加 `requirements-live.txt`） |
+| 测试 | `.venv/bin/python -m pytest -q tests`：本机 Python 3.11.11 + rich 15.0.0，`TERM=dumb` 时 28 通过 / 1 失败，失败 `tests/test_dashboard.py::test_renders_key_numbers`，断言 `'sell_entropy' missing from render`（交易表 direction 列被截成 `sell_e…`）；原因：测试只给 `Console(width=120, force_terminal=True)`、不给 height，rich 15.0.0 在 `TERM=dumb` 下先返回 80×25、忽略 width（`Console.size` 里 `is_dumb_terminal` 提前返回）。同一环境 `TERM=xterm-256color`（或未设置 TERM）时 29/29 全过；云端 Python 3.13.18 + rich 15.0.0 也 29/29 全过（审查报告）。 |
+| 启动 | 先 `cp config.example.yaml config.yaml`（策略配置，非密钥；缺 `thresholds` 会启动报错）<br>采集：`.venv/bin/python main.py --record-only --symbol SNDK --hedge lighter-rh`（无需密钥）<br>分析：`.venv/bin/python tools/analyze.py`（默认读 `logs/minutes.csv`）<br>实盘：`.venv/bin/python main.py --symbol SNDK --hedge lighter-rh`（**真金白银**，需先填 `.env`；不加 `--record-only` 就会真实下单） |
 
 ## 约定
 
