@@ -93,7 +93,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 - 只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`；不要写“只写 devloop/state/artifacts/<号>/summary.md”（执行者 worktree 里没有这个目录，summary 由 `lean done` 写到主仓库）。
 - `plan` / `summary` / `acceptance` / `title` 里点名的文件不在 `scope` 直接拒（测试、文档按 `auto_scope` 算；命令、免审、配置令牌任务不查文件），字段超 devhub 上限也直接拒并报字数（上限见 `docs/runbooks/closeout-gates.md`）；和跑着的任务范围重叠时结果带 warning，只提示、照常派出。
 - 改代码的任务 `scope` 要带 `devloop/architecture.json`：改了场景引用的函数名、文件搬家或删文件，`test_arch` 的 `test_architecture_up_to_date` 会挂。
-- 任务偏大是关卡：看代码文件数（去掉测试、文档、配置）、跨几个架构模块（`arch.modules_of` 读 `devloop/architecture.json`）、验收条数（含 `make verify`、`测试通过`、`verify 通过` 的条目不数）。跨的模块多时直接拒派，只能按模块拆、有依赖先在规划里写接口（填 `split_reason` 也拒）；其余偏大要 `split_reason`，为空拒派，填了照常派出、理由拼进 summary（进签名）并仍带一行偏大说明。命令、免审、配置令牌任务不查。是否拆按是否互不依赖判断。
+- 任务偏大是关卡：看代码文件数（去掉测试、文档、配置）、验收条数（含 `make verify`、`测试通过`、`verify 通过` 的条目不数）。代码文件超过 6 个或验收超过 3 条要 `split_reason`，为空拒派，填了照常派出、理由拼进 summary（进签名）并仍带一行偏大说明。模块数只提示：跨模块照常派出，结果带“涉及模块：…”一句（`arch.modules_of` 读 `devloop/architecture.json`），不拒派、不要理由。命令、免审、配置令牌任务不查。是否拆按是否互不依赖判断。
 
 ## 监视（watch）
 
