@@ -9,7 +9,7 @@ description: 派任务给本地执行端时用：写具体范围与验证命令�
 
 ## 步骤
 0. 有规划的工作：规划确认后整批派——按规划「依赖与并行」和每步的“依赖：第 N 步”，先派没有依赖的（同时开），再派下游并把上游任务号填进 depends_on（`hub call --batch` 一次派多个；下游要上游的号就按顺序派）；同时开的任务改的文件不能重叠，重叠就改成有依赖。不等前一个合并再派下一个。
-1. 写规格 `规格.json`：具体范围（文件和函数）、验收、验证命令；点名的文件必须落在 `scope` 或 `avoid` 里，两处都没有就改规格；只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`，不要写“只写 devloop/state/artifacts/<号>/summary.md”（worktree 里没有这个目录）。
+1. 写规格 `规格.json`：具体范围（文件和函数）、验收、验证命令，计划里写一行“测试：0 / 1 / 2 / 3 档”（见偏好里的测试分档）；点名的文件必须落在 `scope` 或 `avoid` 里，两处都没有就改规格；只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`，不要写“只写 devloop/state/artifacts/<号>/summary.md”（worktree 里没有这个目录）。
 2. 部署、只读核对、运维这类不改代码的设 `auto_close`（部署再带 `for_task`）。
 3. 用 `hub call dispatch_task --file 规格.json` 派，不用会话临时脚本拼参数。
 4. 派出后同时挂监视：`hub watch --workspace <工作区> --task <号>`。带 `--task` 默认只推送审 / 卡住 / 失败 / 完成，进度行不推；要看进度加 `--only progress`（如 `--only review,blocked,failed,done,progress`）。监视 30 分钟到期就重挂。
