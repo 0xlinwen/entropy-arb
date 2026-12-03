@@ -240,3 +240,4 @@ nothing here is investment advice. Start with tiny position caps.
 ## License
 
 [MIT](LICENSE)
+远程派发接口实测（CLD-0007）
