@@ -9,6 +9,20 @@
 - 任务签 v2（含指派对象和整数 `proto`）；带 `cmd_timeout` 的命令任务签 5，带 `agent` 的签 4，只带 `model` 的签 3；桥比任务旧时先自更新，心跳报 `[桥协议] N`，`dispatch_task` 读到旧桥会提示。
 - 工作区：`pending` 不填只看本会话范围；其他工具依次用 `DEVLOOP_WORKSPACE`、`DEVHUB_WORKSPACE`、`devloop/state/project.json` 的 `workspace`，都没有报错。
 
+## 远程模式（`hub mcp --http`）
+
+云端会话直接连 `https://ws.lin-wen.com/mcp`（nginx 转到服务器上的 `hub mcp --http --listen 127.0.0.1:8770`，只听本机）。每个请求带 `Authorization: Bearer <devhub 令牌>`，按令牌角色给工具：dispatch 全套；view / audit 只读（`tools.py` 的 `READ_ONLY_TOOL_NAMES`）；其它（含 dev）为空并拒绝调用。服务器不存令牌、私钥和草稿；令牌只用于这一次请求。`memory_context` 没有本地仓库，读 devhub 上的项目文件，读不到会说明。
+
+写工具两步签名：第一步不带 `ts` / `signature` 调，返回 `{need_signature, ts, sign_payload, summary}`。先核对 `summary`（标题、工作区、指派对象、范围）和待签内容，再签（私钥只走管道，不落盘、不打印）：
+
+```bash
+printf %s "$payload" | openssl dgst -sha256 -sign <(printf %s "$DEVLOOP_SIGNING_KEY" | base64 -d) | base64 -w0
+```
+
+带同样参数 + `ts` + `signature` 再调一次即提交；参数被改过，签名在执行端验不过。`ts` 超过 10 分钟拒绝，重新第一步。一个工具要签多处时 `sign_payload` / `signature` 是同样顺序的列表。
+
+远程服务不改自己的仓库和本机状态：`ship` 直接拒绝（远程合并由 CLD-1588 实现）；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
+
 ## 命令行调用
 
 云端会话的进程在环境 setup 脚本之前就启动，MCP 常常加载不上；这时用 `hub call`：同一份工具实现（进程内调 `hub mcp` 的 `tools/call`），身份、签名、令牌读取和 `hub mcp` 一样。
@@ -79,7 +93,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 - 只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`；不要写“只写 devloop/state/artifacts/<号>/summary.md”（执行者 worktree 里没有这个目录，summary 由 `lean done` 写到主仓库）。
 - `plan` / `summary` / `acceptance` / `title` 里点名的文件不在 `scope` 直接拒（测试、文档按 `auto_scope` 算；命令、免审、配置令牌任务不查文件），字段超 devhub 上限也直接拒并报字数（上限见 `docs/runbooks/closeout-gates.md`）；和跑着的任务范围重叠时结果带 warning，只提示、照常派出。
 - 改代码的任务 `scope` 要带 `devloop/architecture.json`：改了场景引用的函数名、文件搬家或删文件，`test_arch` 的 `test_architecture_up_to_date` 会挂。
-- 任务涉及代码文件多、模块散或步骤多时，结果带一行拆分提醒、照常派出（只写实际数量，不写阈值）：“这个任务涉及 N 个代码文件、M 个模块、K 步：能按互不依赖的部分拆成几个任务并行派吗？”；命令、免审、配置令牌任务不提醒。是否拆按是否互不依赖判断。
+- 任务偏大（结果报实际代码文件 / 模块 / 步骤数）是关卡：`split_reason` 为空直接拒派；确实不能拆，填 `split_reason` 写明理由，照常派出，理由拼进 summary（进签名）并仍带一行偏大说明。命令、免审、配置令牌任务不查。是否拆按是否互不依赖判断。
 
 ## 监视（watch）
 
