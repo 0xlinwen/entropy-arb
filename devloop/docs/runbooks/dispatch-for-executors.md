@@ -6,7 +6,7 @@
 
 - Claude Code 用仓库根的 `.mcp.json`，Codex 用 `~/.codex/config.toml`（写法见框架仓库的[设备桥](https://github.com/0xlinwen/devloop/blob/main/devloop/docs/runbooks/device-bridge.md)“MCP 接入”）。
 - 连接读 `DEVHUB_URL`、`DEVHUB_TOKEN`，没有再读 `~/.config/devloop/dispatch.env`（0600，环境变量优先）。
-- 任务签 v2（含指派对象和整数 `proto`）；带 `cmd_timeout` 的命令任务签 5，带 `agent` 的签 4，只带 `model` 的签 3；桥比任务旧时先自更新，心跳报 `[桥协议] N`，`dispatch_task` 读到旧桥会提示。
+- 任务签 v2（含指派对象和整数 `proto`）；带 `cmd_timeout` 的命令任务签 5，带 `agent` 的签 4，只带 `model` 的签 3；桥比任务旧时先自更新，心跳报 `[桥协议] N`；派发时不再提示旧桥，看心跳的 `[桥协议] N` 判断（旧桥的任务会等它自更新后开工）。
 - 工作区：`pending` 不填只看本会话范围；其他工具依次用 `DEVLOOP_WORKSPACE`、`DEVHUB_WORKSPACE`、`devloop/state/project.json` 的 `workspace`，都没有报错。
 
 ## 远程模式（`hub mcp --http`）
