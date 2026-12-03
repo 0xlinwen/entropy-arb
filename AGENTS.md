@@ -48,6 +48,6 @@ devloop/bin/devctl check
 ## 项目专属（项目自己维护，devloop 更新不会改动）
 <!-- 每次会话都会读到。只写最核心的几条；细节写进 devloop/ARCHITECTURE.md（方向与结构）、
      devloop/knowledge/PREFERENCES.md（习惯与纠正）、devctl constraint add（红线），这里只留一句话 + 链接。 -->
-- 语言 / 技术栈：（待补充）
-- 必须：（待补充）
-- 禁止：（待补充）
+- 语言 / 技术栈：Python 3.11（asyncio + aiohttp/websockets + PyYAML/python-dotenv + rich），双交易所永续套利；结构见 `devloop/ARCHITECTURE.md`，命令见 `devloop/knowledge/ENVIRONMENTS.md`。
+- 必须：先用 `--record-only` 采数据、阈值来自 `tools/analyze.py`；改执行或风控要写清两腿失败时怎么处理。
+- 禁止：执行者在任务中不得以实盘方式启动 `main.py`（不带 `--record-only` 会真实下单）；密钥/令牌不写进 `config.yaml`、代码或任务（只放本机 `.env`）。
