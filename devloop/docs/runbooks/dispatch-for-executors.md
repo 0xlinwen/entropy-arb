@@ -120,10 +120,6 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 
 发布后不派金丝雀；下一个真任务的开工行带 kit 版本（`devctl T-x in_progress：kit <版本> · 标题`），那个任务因框架问题失败就停止给这台派任务、先修框架。
 
-## 提速实验（`devctl exp`）
-
-同一任务按几种写法各派几次、比执行端用时。任务文件 = `dispatch_task` 字段 + `experiment.variants`（`first_line`、`append_summary`、`title_suffix`）+ `repeat` + `for_task`；`devctl exp run exp.json` 按轮交错派（`--dry-run` 只看；标题 `提速实验 <变体>（不合并）：…`；派之前查 devhub 字段上限，有超的列出后一个都不派；没有派发方私钥就报错、不派不带签名的任务），`devctl exp collect <自记任务> [--cancel] [--watch]` 出对比表；记进 `for_task`。口径与收敛见框架仓库的[提速方法](https://github.com/0xlinwen/devloop/blob/main/devloop/docs/runbooks/speed-method.md)。
-
 ## 在途一览（`devctl wip`）
 
 重启后先看 `devctl wip [--fetch] [--json]`（默认不联网，`--fetch` 才同步远端）：本人没结束的自记任务、指派给本人的、已送审的，每行给 worktree、分支、本地 / 远端头、未提交数、最新审计是否等于分支头（同 `ship.audit_gap`）、是否已合 main、下一步。
@@ -131,10 +127,6 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 ## 审计简报（`devctl audit-brief`）
 
 派独立审计前用它生成简报：`devctl audit-brief <任务> [--tier light|deep|auto] [--base <ref>] [--since <sha>] [--ref <分支|提交>]`。任务、验收、范围从 devhub 取，分支按 `wip` 同一套找；`deep` 判签名 / 执行 / 合并关口类改动并附攻击用例。审计者照简报格式回：通过第一行 `独立审计通过：<短提交号>`，否则 `REWORK` 加 文件:行。
-
-## 整条链路用时（`devctl timeline`）
-
-`devctl timeline <任务号 …> [--since <ISO>] [--json]`：派发 → 验签 → 开工 → 执行者结束 → 程序收尾 → 审计 → 合并 → 关闭各段用时，按派发任务 / 自记任务分开汇总；交付用时只算开工 → 送审，审计、合并、关闭单列“共同环节”。
 
 ## 由谁做（assignee）
 
