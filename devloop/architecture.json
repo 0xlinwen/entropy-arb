@@ -1,0 +1,476 @@
+{
+  "version": 1,
+  "layers": [
+    "操作者",
+    "本机进程",
+    "交易所"
+  ],
+  "modules": [
+    {
+      "id": "owner",
+      "name": "操作者",
+      "layer": "操作者",
+      "summary": "填配置与密钥、选市场、看采集数据定阈值，决定是否实盘"
+    },
+    {
+      "id": "cli",
+      "name": "命令行入口",
+      "layer": "本机进程",
+      "summary": "解析 --symbol/--hedge/--record-only，装配配置与引擎并启动",
+      "paths": [
+        "main.py"
+      ]
+    },
+    {
+      "id": "config",
+      "name": "配置契约",
+      "layer": "本机进程",
+      "summary": "校验 config.yaml 与 .env，未知键名直接报错",
+      "paths": [
+        "entropy_arb/config.py",
+        "config.example.yaml",
+        ".env.example"
+      ]
+    },
+    {
+      "id": "engine",
+      "name": "策略主循环",
+      "layer": "本机进程",
+      "summary": "扫描两个方向的可成交溢价，发双腿吃单，做净敞口对冲与对账",
+      "paths": [
+        "entropy_arb/engine.py"
+      ]
+    },
+    {
+      "id": "book",
+      "name": "盘口与套利规模",
+      "layer": "本机进程",
+      "summary": "维护订单簿，按含手续费的可成交价格算单笔规模与预期收益",
+      "paths": [
+        "entropy_arb/book.py"
+      ]
+    },
+    {
+      "id": "feeds",
+      "name": "官方行情订阅",
+      "layer": "本机进程",
+      "summary": "订阅 Hyperliquid 与 zkLighter 官方 websocket，把盘口写进订单簿",
+      "paths": [
+        "entropy_arb/feeds.py"
+      ]
+    },
+    {
+      "id": "venue-hl",
+      "name": "Hyperliquid 适配器",
+      "layer": "本机进程",
+      "summary": "Entropy 与 tradexyz 腿：找市场、发 IOC 吃单、拉权益与仓位",
+      "paths": [
+        "entropy_arb/venue_hl.py"
+      ]
+    },
+    {
+      "id": "venue-lighter",
+      "name": "Lighter 适配器",
+      "layer": "本机进程",
+      "summary": "Lighter 主网与 Robinhood 链腿：发带均价保护的市价单，异步确认成交",
+      "paths": [
+        "entropy_arb/venue_lighter.py"
+      ]
+    },
+    {
+      "id": "recorder",
+      "name": "分钟数据采集",
+      "layer": "本机进程",
+      "summary": "每秒采样两边盘口，每分钟写一行 CSV",
+      "paths": [
+        "entropy_arb/recorder.py"
+      ]
+    },
+    {
+      "id": "dashboard",
+      "name": "终端仪表盘",
+      "layer": "本机进程",
+      "summary": "显示两边盘口、持仓、盈亏、信号门槛与日志尾部",
+      "paths": [
+        "entropy_arb/dashboard.py"
+      ]
+    },
+    {
+      "id": "analyze",
+      "name": "阈值分析",
+      "layer": "本机进程",
+      "summary": "读分钟数据算溢价分布与触发频率，输出 thresholds 建议",
+      "paths": [
+        "tools/analyze.py"
+      ]
+    },
+    {
+      "id": "tests",
+      "name": "测试",
+      "layer": "本机进程",
+      "summary": "pytest 覆盖配置、盘口、采集器、引擎、仪表盘",
+      "paths": [
+        "tests/"
+      ]
+    },
+    {
+      "id": "venues",
+      "name": "交易所",
+      "layer": "交易所",
+      "summary": "Hyperliquid（Entropy/tradexyz）与 Lighter 的实盘撮合与结算"
+    }
+  ],
+  "edges": [
+    {
+      "from": "owner",
+      "to": "cli",
+      "label": "启动参数"
+    },
+    {
+      "from": "cli",
+      "to": "config",
+      "label": "配置文件与 .env"
+    },
+    {
+      "from": "cli",
+      "to": "engine",
+      "label": "校验后的配置"
+    },
+    {
+      "from": "engine",
+      "to": "book",
+      "label": "算规模与边际溢价"
+    },
+    {
+      "from": "book",
+      "to": "engine",
+      "label": "单笔计划"
+    },
+    {
+      "from": "venue-hl",
+      "to": "feeds",
+      "label": "订阅盘口"
+    },
+    {
+      "from": "venue-lighter",
+      "to": "feeds",
+      "label": "订阅盘口"
+    },
+    {
+      "from": "feeds",
+      "to": "book",
+      "label": "最新买卖盘"
+    },
+    {
+      "from": "engine",
+      "to": "venue-hl",
+      "label": "下单与对账"
+    },
+    {
+      "from": "engine",
+      "to": "venue-lighter",
+      "label": "下单与对账"
+    },
+    {
+      "from": "venue-hl",
+      "to": "venues",
+      "label": "ws/REST 请求"
+    },
+    {
+      "from": "venue-lighter",
+      "to": "venues",
+      "label": "ws/REST 请求"
+    },
+    {
+      "from": "engine",
+      "to": "recorder",
+      "label": "两边盘口快照"
+    },
+    {
+      "from": "engine",
+      "to": "dashboard",
+      "label": "运行状态"
+    },
+    {
+      "from": "recorder",
+      "to": "analyze",
+      "label": "logs/minutes.csv"
+    },
+    {
+      "from": "owner",
+      "to": "analyze",
+      "label": "运行分析"
+    },
+    {
+      "from": "tests",
+      "to": "engine",
+      "label": "调用链回归"
+    }
+  ],
+  "flows": [
+    {
+      "id": "record",
+      "name": "数据采集（--record-only）",
+      "steps": [
+        {
+          "from": "owner",
+          "to": "cli",
+          "label": "启动采集",
+          "text": "带品种与对冲腿启动",
+          "data": "--symbol SNDK --hedge lighter-rh --record-only",
+          "code": [
+            "main.py main"
+          ]
+        },
+        {
+          "from": "cli",
+          "to": "config",
+          "label": "读配置",
+          "text": "加载并校验配置与阈值",
+          "detail": "缺文件或键名拼错 → 启动直接报错",
+          "code": [
+            "entropy_arb/config.py load_config"
+          ]
+        },
+        {
+          "from": "cli",
+          "to": "engine",
+          "label": "起引擎",
+          "text": "建两条腿并跑采集循环",
+          "detail": "采集模式不需要密钥，也不下单",
+          "code": [
+            "entropy_arb/engine.py _run_inner"
+          ]
+        },
+        {
+          "from": "venue-hl",
+          "to": "feeds",
+          "label": "订阅盘口",
+          "text": "连官方 websocket 收盘口",
+          "detail": "断线自动重连；盘口过期不写入数据",
+          "code": [
+            "entropy_arb/feeds.py HLBookFeed"
+          ]
+        },
+        {
+          "from": "venue-lighter",
+          "to": "feeds",
+          "label": "订阅盘口",
+          "text": "订阅对冲腿的增量盘口",
+          "detail": "快照 + 增量合并，异常重连",
+          "code": [
+            "entropy_arb/feeds.py LighterBookFeed"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "recorder",
+          "label": "分钟落盘",
+          "text": "每秒采样、每分钟写一行",
+          "data": "logs/minutes.csv",
+          "code": [
+            "entropy_arb/recorder.py MinuteRecorder"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-open",
+      "name": "实盘一次开仓",
+      "steps": [
+        {
+          "from": "owner",
+          "to": "cli",
+          "label": "切实盘",
+          "text": "去掉采集开关启动，真金白银",
+          "detail": "缺 .env 密钥 → 启动即报错退出",
+          "data": "--symbol SNDK --hedge lighter-rh",
+          "code": [
+            "main.py main"
+          ]
+        },
+        {
+          "from": "cli",
+          "to": "engine",
+          "label": "起引擎",
+          "text": "先与链上仓位对账再交易",
+          "detail": "起步仓位不为零会先记录，不强行平",
+          "code": [
+            "entropy_arb/engine.py _run_inner"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "book",
+          "label": "算这一步",
+          "text": "按可成交价算单笔规模",
+          "detail": "门槛含双边手续费与库存加价",
+          "data": "盘口、阈值、费率、仓位上限",
+          "code": [
+            "entropy_arb/book.py plan_arb"
+          ]
+        },
+        {
+          "from": "book",
+          "to": "engine",
+          "label": "给计划",
+          "text": "返回数量、限价与预期收益",
+          "code": [
+            "entropy_arb/book.py ArbPlan"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "venue-hl",
+          "label": "并发下单",
+          "text": "同时发出两条腿的吃单",
+          "detail": "任一腿失败 → 已成交腿交给对冲处理",
+          "data": "方向、数量、限价",
+          "code": [
+            "entropy_arb/venue_hl.py HLVenue"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "venue-lighter",
+          "label": "并发下单",
+          "text": "市价单带均价保护",
+          "data": "方向、数量、限价",
+          "code": [
+            "entropy_arb/venue_lighter.py LighterVenue"
+          ]
+        },
+        {
+          "from": "venue-hl",
+          "to": "venues",
+          "label": "吃单",
+          "text": "IOC 限价单同步结算",
+          "detail": "结果未知时轮询订单状态",
+          "code": [
+            "entropy_arb/venue_hl.py _parse"
+          ]
+        },
+        {
+          "from": "venue-lighter",
+          "to": "venues",
+          "label": "吃单",
+          "text": "鉴权 websocket 异步确认",
+          "detail": "超时未确认 → 转入对账",
+          "code": [
+            "entropy_arb/venue_lighter.py send_taker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "net-delta",
+      "name": "净敞口对冲与对账",
+      "steps": [
+        {
+          "from": "engine",
+          "to": "venues",
+          "label": "核对仓位",
+          "text": "按周期拉链上持仓与权益",
+          "detail": "对不上就以链上为准",
+          "code": [
+            "entropy_arb/engine.py _reconcile_positions"
+          ]
+        },
+        {
+          "from": "venues",
+          "to": "engine",
+          "label": "回报仓位",
+          "text": "返回两条腿的实际持仓",
+          "code": [
+            "entropy_arb/venue_hl.py fetch_position"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "venue-hl",
+          "label": "削敞口",
+          "text": "不对等部分发只减仓单",
+          "detail": "带滑点保护，降不下来就停下",
+          "code": [
+            "entropy_arb/engine.py _hedge"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "venue-lighter",
+          "label": "削敞口",
+          "text": "另一腿同样只减仓",
+          "code": [
+            "entropy_arb/venue_lighter.py send_taker"
+          ]
+        },
+        {
+          "from": "venue-hl",
+          "to": "venues",
+          "label": "平掉差额",
+          "text": "差额按对手价成交",
+          "code": [
+            "entropy_arb/engine.py _maybe_hedge"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "owner",
+          "label": "停机告警",
+          "text": "连续执行异常则整体停机",
+          "detail": "停机后不再下单，需人工平仓重启",
+          "code": [
+            "entropy_arb/engine.py _execute"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thresholds",
+      "name": "阈值分析",
+      "steps": [
+        {
+          "from": "owner",
+          "to": "analyze",
+          "label": "跑分析",
+          "text": "用最近一段数据算阈值",
+          "data": "--hours 24 --fees-bps 1.0",
+          "code": [
+            "tools/analyze.py main"
+          ]
+        },
+        {
+          "from": "recorder",
+          "to": "analyze",
+          "label": "读数据",
+          "text": "读采集器写下的分钟 CSV",
+          "detail": "文件不存在 → 提示先采集",
+          "data": "logs/minutes.csv",
+          "code": [
+            "tools/analyze.py load_rows"
+          ]
+        },
+        {
+          "from": "analyze",
+          "to": "owner",
+          "label": "给建议",
+          "text": "打印溢价分布与触发频率",
+          "data": "可直接粘贴的 thresholds 片段",
+          "code": [
+            "tools/analyze.py main"
+          ]
+        },
+        {
+          "from": "owner",
+          "to": "config",
+          "label": "填阈值",
+          "text": "把中枢与上下带写进配置",
+          "detail": "中枢填错就是亏钱策略",
+          "code": [
+            "config.example.yaml thresholds"
+          ]
+        }
+      ]
+    }
+  ]
+}
