@@ -13,3 +13,8 @@ __pycache__/
 venv/
 .pytest_cache/
 *.egg-info/
+
+# devloop 运行期状态：本机缓存，只有 project.json 进 git（令牌不在仓库里：在设备上的 ~/.config/devloop/）
+__pycache__/
+devloop/state/*
+!devloop/state/project.json
