@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" font-family="sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#666"/>
+    </marker>
+  </defs>
+  <rect x="60" y="10" width="280" height="56" rx="8" fill="#eef3fb" stroke="#4a6fa5" data-step="1"/>
+  <text x="200" y="34" text-anchor="middle" data-step="1">1 平台调研</text>
+  <text x="200" y="52" text-anchor="middle" font-size="10.5" fill="#555" data-step="1">充提、确认数、费用、强平、资金费、聚合器</text>
+  <line x1="200" y1="66" x2="200" y2="92" stroke="#666" marker-end="url(#ar)"/>
+  <rect x="60" y="94" width="280" height="56" rx="8" fill="#eef3fb" stroke="#4a6fa5" data-step="2"/>
+  <text x="200" y="118" text-anchor="middle" data-step="2">2 只读采集</text>
+  <text x="200" y="136" text-anchor="middle" font-size="10.5" fill="#555" data-step="2">合约盘口 + 聚合器询价 + 参考价 + C 盘口</text>
+  <line x1="200" y1="150" x2="200" y2="176" stroke="#666" marker-end="url(#ar)"/>
+  <rect x="60" y="178" width="280" height="56" rx="8" fill="#eef3fb" stroke="#4a6fa5" data-step="3"/>
+  <text x="200" y="202" text-anchor="middle" data-step="3">3 数据分析</text>
+  <text x="200" y="220" text-anchor="middle" font-size="10.5" fill="#555" data-step="3">扣费价差、持续时间、回归、哪边先动</text>
+  <line x1="200" y1="234" x2="200" y2="260" stroke="#666" marker-end="url(#ar)"/>
+  <rect x="60" y="262" width="280" height="56" rx="8" fill="#fbf3e6" stroke="#b07a2a" data-step="4"/>
+  <text x="200" y="286" text-anchor="middle" data-step="4">4 人工小额走一轮</text>
+  <text x="200" y="304" text-anchor="middle" font-size="10.5" fill="#555" data-step="4">≤100 美元，记录每步耗时与费用</text>
+  <line x1="200" y1="318" x2="200" y2="344" stroke="#666" marker-end="url(#ar)"/>
+  <rect x="60" y="346" width="280" height="56" rx="8" fill="#fbf3e6" stroke="#b07a2a" data-step="5"/>
+  <text x="200" y="370" text-anchor="middle" data-step="5">5 监控提醒</text>
+  <text x="200" y="388" text-anchor="middle" font-size="10.5" fill="#555" data-step="5">满足规则时通知，所有者手动下单</text>
+  <line x1="200" y1="402" x2="200" y2="428" stroke="#666" marker-end="url(#ar)"/>
+  <rect x="60" y="430" width="280" height="56" rx="8" fill="#fbeaea" stroke="#a54a4a" data-step="6"/>
+  <text x="200" y="454" text-anchor="middle" data-step="6">6 自动执行</text>
+  <text x="200" y="472" text-anchor="middle" font-size="10.5" fill="#555" data-step="6">全部上限、熔断、失败处理；最小资金起步</text>
+  <text x="200" y="508" text-anchor="middle" font-size="10.5" fill="#888">蓝：不动钱 · 黄：小额 / 人工 · 红：程序下单</text>
+</svg>
