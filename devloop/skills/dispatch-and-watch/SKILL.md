@@ -12,7 +12,7 @@ description: 派任务给本地执行端时用：写具体范围与验证命令�
 1. 写规格 `规格.json`：具体范围（文件和函数）、验收、验证命令，计划里写一行“测试：0 / 1 / 2 / 3 档”（见偏好里的测试分档）；点名的文件必须落在 `scope` 或 `avoid` 里，两处都没有就改规格；只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`，不要写“只写 devloop/state/artifacts/<号>/summary.md”（worktree 里没有这个目录）。
 2. 部署、只读核对、运维这类不改代码的设 `auto_close`（部署再带 `for_task`）。
 3. 用 `hub call dispatch_task --file 规格.json` 派，不用会话临时脚本拼参数。
-4. 派出后同时挂监视：`hub watch --workspace <工作区> --task <号>`。带 `--task` 默认只推送审 / 卡住 / 失败 / 完成，进度行不推；要看进度加 `--only progress`（如 `--only review,blocked,failed,done,progress`）。监视 30 分钟到期就重挂。
+4. 派出后同时挂监视：`hub watch --workspace <工作区> --task <号>`。带 `--task` 默认只推送审 / 卡住 / 失败 / 完成，进度行不推；要看进度加 `--only progress`（如 `--only review,blocked,failed,done,progress`）。监视 30 分钟到期就重挂。本机常驻的派发方常驻跑着看；云端会话派发方要写成收到第一条事件就退出来唤醒会话，再配定时叫醒兜底（写法见 `devloop/docs/runbooks/dispatch-for-executors.md`「监视」，不要接 `| tail` 放后台）。
 5. 不结束回合干等：监视在后台跑，派发方接着做下一件事。
 6. 送审后按 `independent-review` 审。
 
