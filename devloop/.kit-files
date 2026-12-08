@@ -8,6 +8,7 @@ config/network.example.json
 docs/README.md
 docs/reports/README.md
 docs/runbooks/closeout-gates.md
+docs/runbooks/code-cleanup.md
 docs/runbooks/curator-schedule.json
 docs/runbooks/dispatch-for-executors.md
 docs/runbooks/memory-maintenance.md
