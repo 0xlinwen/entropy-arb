@@ -14,6 +14,7 @@
 - `runbooks/dispatch-for-executors.md`：派发方用 MCP 派任务、审计、收尾关口、规划
 - `runbooks/closeout-gates.md`：收尾四项、收尾前合 main、规划步骤自动勾、结束钩子与进度提醒
 - `runbooks/memory-maintenance.md`：长期记忆的整理、版本与回滚、查旧任务记录
+- `runbooks/code-cleanup.md`：代码清理先只读审计出证据清单、再小批删；不算删除理由与不删的清单
 
 框架仓库（不随 kit 发布）：
 
