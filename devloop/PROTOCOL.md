@@ -65,6 +65,7 @@ backlog → ready → in_progress → review ──→ done
 卡住时程序收尾置 blocked，`blocked_kind` 写进 `meta.blocked_kind` 并由桥推到 devhub；派发方 `pending` 的 blocked 项带 kind（needs_input / failed），
 久没动静的项是 `why: quiet`（带 minutes，只报不改状态）。
 人工收尾（程序收尾修不了时）用 devctl 分步 `task verify → task accept → task handoff → task done`。
+`task verify` 按顺序跑，一条失败就停，后面的记“跳过”（静态检查排第一条，不过就不跑测试）；有跳过的不做下面的基线判断，照旧退回。
 verify 只挂了与本任务无关（`tests/run.py` 按本任务改动选不中、也没改到）、在合入的 main 基线上只重跑一次、同样失败的测试：不叫回执行者，交接记“main 上本来就挂：…”、上报派发方，程序收尾用 `done --waive-verify --reason`（只豁免验证一项，其余门禁照查；`lib/devbridge/basefail.py`）。
 
 ## 门禁（done）
