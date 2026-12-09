@@ -39,6 +39,8 @@ class OrderBook:
         for name, side in (("bids", self.bids), ("asks", self.asks)):
             for lvl in ob.get(name) or []:
                 px, sz = float(lvl["price"]), float(lvl["size"])
+                if px <= 0:
+                    continue
                 if sz <= 0:
                     side.pop(px, None)
                 else:
@@ -50,9 +52,11 @@ class OrderBook:
     # ---- Hyperliquid full snapshot ----
     def apply_hl(self, levels: list) -> None:
         self.bids = {float(l["px"]): float(l["sz"])
-                     for l in levels[0] if float(l["sz"]) > 0}
+                     for l in levels[0]
+                     if float(l["px"]) > 0 and float(l["sz"]) > 0}
         self.asks = {float(l["px"]): float(l["sz"])
-                     for l in levels[1] if float(l["sz"]) > 0}
+                     for l in levels[1]
+                     if float(l["px"]) > 0 and float(l["sz"]) > 0}
         self.ready = True
         self.last_update_ts = time.time()
         self.touch()
@@ -111,6 +115,19 @@ def crossable_base(asks: List[Level], bids: List[Level], threshold: float,
         a_rem -= take
         b_rem -= take
     return qty, buy_notional
+
+
+def base_for_notional(levels: List[Level], cap_notional: float) -> float:
+    """Largest base qty whose notional on these levels stays within the cap."""
+    qty = 0.0
+    spent = 0.0
+    for px, sz in levels:
+        take = min(sz, (cap_notional - spent) / px)
+        qty += take
+        spent += take * px
+        if take < sz:
+            break
+    return qty
 
 
 def walk_depth(levels: List[Level], qty: float) -> Tuple[float, float]:
@@ -174,7 +191,8 @@ def plan_arb(buy_book: OrderBook, sell_book: OrderBook, *, threshold_bps: float,
     q_max, q_max_notional = crossable_base(asks, bids, threshold, buy_fee, sell_fee)
     if q_max <= 0:
         return None, "no_edge"
-    target = min(q_max * take_fraction, cap_notional / asks[0][0])
+    target = min(q_max * take_fraction,
+                 base_for_notional(asks, cap_notional))
     target = floor_step(target, size_step)
     if target < min_base:
         return None, "below_min_base"

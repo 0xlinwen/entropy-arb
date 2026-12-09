@@ -77,6 +77,36 @@ def test_marginal_slice_respects_threshold():
     assert abs(plan.q_max - 5.0) < 1e-9
 
 
+def test_non_positive_prices_ignored():
+    b = OrderBook()
+    b.apply_hl([[{"px": "100.0", "sz": "1"}],
+                [{"px": "0", "sz": "2"}, {"px": "-1", "sz": "3"},
+                 {"px": "101.0", "sz": "1"}]])
+    assert b.best_bid() == 100.0 and b.best_ask() == 101.0
+    b.apply_lighter({"bids": [{"price": "0", "size": "5"},
+                              {"price": "99.0", "size": "1"}],
+                     "asks": [{"price": "-5", "size": "5"}]},
+                    snapshot=False)
+    assert 0.0 not in b.bids and 99.0 in b.bids
+    assert -5.0 not in b.asks and b.best_ask() == 101.0
+    # a book left with only a zero ask must not divide by zero
+    b2 = OrderBook()
+    b2.apply_hl([[{"px": "100.0", "sz": "1"}], [{"px": "0", "sz": "5"}]])
+    plan, reason = plan_arb(
+        b2, make_book(bids=[(100.5, 1)], asks=[(101.0, 1)]), **common())
+    assert plan is None and reason == "empty_book"
+
+
+def test_multi_level_cap_notional():
+    # top level alone fits the cap, but walking to 110 would exceed it
+    buy = make_book(bids=[(99.0, 100)], asks=[(100.0, 5), (110.0, 5)])
+    sell = make_book(bids=[(120.0, 100)], asks=[(121.0, 100)])
+    plan, reason = plan_arb(buy, sell, **common(cap_notional=1000.0))
+    assert reason == "ok"
+    assert plan.buy_notional <= 1000.0 + 1e-9
+    assert 9.54 < plan.qty <= 9.5455  # 5 @ 100 + 500/110 @ 110
+
+
 def test_lighter_diff_maintenance():
     b = make_book(bids=[(99.0, 5)], asks=[(100.0, 2), (100.1, 3)])
     # diff: the 100.0 ask level is removed server-side, a new bid appears
