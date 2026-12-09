@@ -35,19 +35,20 @@
 - 派发方代码落后：`devctl ship` 开头先同步 origin/main（fetch → 本地 main 只快进；本地 main 有 origin/main 上没有的提交、已分叉、快进不了就停，不自动 merge / reset，什么都不合）；MCP 的 `ship` 按进程加载时的 HEAD 判（不热加载），落后就停（“派发方代码落后 origin/main N 个提交：git merge origin/main（不是 --ff-only）后重连 MCP”）；合并后只差刚合的那几个 PR 不算落后。
 - 送审分支与提交：`branch` / `commit` 参数 > 自记任务（origin 上最新提交正好是唯一一条独立审计提交的那条分支）> 桥写的“分支 X 提交 Y” > `track` 关联的分支。
 - 独立审计只有一条规则（`ship.audit_gap`，ship、`ship --ready`、`devctl wip` 共用）：最新一条独立审计是通过，且审的就是要合的分支头。派发任务取 devhub 里执行者以外的人记的、id 最大的审计（自己排，不靠 devhub 给的顺序）；自记任务取进度里最新一条 `独立审计通过：<提交号 12–40 位>`（整条进度以它开头、前面只许空白，“未独立审计通过：…”、引述、句中提到都不算；带 `step` 记也不加前缀），ship 在仓库里解析成完整 40 位再比；devhub 审计的 `head_sha` 也只认 40 位全等。审计之后又有提交就停、重审新的头；面板状态不影响判定；`run_review` 审查任务本身不算。
+- 审查等级：任务 refs 里 `review_level`（缺省 medium）是声明等级，ship 按改动路径算实际等级（`actual_level`，只升不降）；实际为低（只改知识 / 文档 / 规划 / 测试）不查独立审计，输出“低：免审（全量随批）”，全量随批跑；中、高照旧。远程 ship 不跑 git、算不了改动路径，仍要审计。
 - 审查时 `get_task` 的 `changes`：`files` 最多 50 个（`files_total` 是总数）、`removed_tests` 每文件最多 30 个（`removed_tests_total` 是总数），拿不到送审分支时只给 `changes_note`。
 - 审计简报的分级默认 `auto`，路径规则可配：`config/audit.json` 的 `deep_paths`（`{类别: [通配]}`，整体替换默认关键词）、`deep_paths_extra`（追加）、`ignore_paths`（替换默认忽略）。
 - 审不审、怎么抽查见 `knowledge/PREFERENCES.md`「审查与合并」；`audit-brief` 标“轻审查”的按那一条，`audit_gap` 不变。
 - 试合：临时 worktree 里 `--no-ff` 合进最新 origin/main（踩坑走 origin/main 上的合并驱动），冲突就停、列文件。
-- 全量（`config/ship.json` 的 `test`）：带对应 devhub 跑；环境只留白名单（PATH、语言、临时目录、代理 / CA、`DEVHUB_SRC`），HOME、`DEVLOOP_CONFIG_DIR`、`XDG_CACHE_HOME` 换成空目录，git 不读全局 / 系统配置；测试缓存经 `DEVLOOP_TEST_CACHE` 指到本机那份（和执行端验证共用钥匙池、`tests/run.py` 用时记录、整机并发预算 `slots/`）。没过就停、列失败的测试文件和完整日志位置。“测过没有”只看按（合并树, devhub 提交, 测试命令, 配置）记在本机的那份通过记录，合并前后都一样。
+- 全量（`config/ship.json` 的 `test`）：带对应 devhub 跑；环境只留白名单（PATH、语言、临时目录、代理 / CA、`DEVHUB_SRC`），HOME、`DEVLOOP_CONFIG_DIR`、`XDG_CACHE_HOME` 换成空目录，git 不读全局 / 系统配置；测试缓存经 `DEVLOOP_TEST_CACHE` 指到本机那份（和执行端验证共用钥匙池、`tests/run.py` 用时记录、整机并发预算 `slots/`）。没过就停、列失败的测试文件、按基线、同一份白名单环境跑一次 `tests/run.py --changed` 的选测试比对（挂了却没被选中的报“相关测试没选中：<文件>”）和完整日志位置。“测过没有”只看按（合并树, devhub 提交, 测试命令, 配置）记在本机的那份通过记录，合并前后都一样。
 - 通过后推 `merge/<任务号小写>`，输出“可以开 PR：merge/<id> → main”（`dry_run` 不推）。
 
 **合并后（`merged`）**
 
 - main 第一父链上从基线（全量已通过记录里第一条合并的第一个父提交）到最后一个合并之间只能有这批的提交，有别的（别处合的 PR、直接推的）就停、列出来、不跟着测试和发布；先合了它们就重新 ship 一遍、全量在上面重跑。
-- 证明落到 main 的只有审过的代码：送审提交 = 最新一条独立审计通过的提交；合并提交在 main 第一父链上、有两个父提交（squash / rebase 停）、送审提交在它里面、不在第一个父提交里；临时 worktree 里把第一个父提交和送审提交重新合一次（同一个踩坑合并驱动），树要和合并提交完全一样。合并时手改、`merge/<id>` 被改过 / 强推、审计之后又加了提交、分支被换掉都对不上：停，不跑全量、不关任务、不发 kit。
+- 证明落到 main 的只有审过的代码：送审提交 = 最新一条独立审计通过的提交（实际为低的任务用合并提交的第二个父提交，即合并前推的分支头，旧审计不参与）；合并提交在 main 第一父链上、有两个父提交（squash / rebase 停）、送审提交在它里面、不在第一个父提交里；临时 worktree 里把第一个父提交和送审提交重新合一次（同一个踩坑合并驱动），树要和合并提交完全一样。合并时手改、`merge/<id>` 被改过 / 强推、审计之后又加了提交、分支被换掉都对不上：停，不跑全量、不关任务、不发 kit。
 - 测过没有：对合并提交的树查通过记录，没有就在合并提交上跑一次全量，过了照常往下走（不看 `merge/<id>` 这个 ref 还在不在）。
-- 派部署（在关任务前；服务端 / 面板改了才派，同一 devhub 提交已有部署任务不重派；`for_task` 默认被 ship 的任务）→ 关任务（带 `plan_step`；自记任务 done 带合并提交和 PR）→ kit（合并前后 `release.sh --build` 比对，内容变了才从合并提交发布）→ 不派金丝雀。vendored 客户端和 devhub 不一致时推 `vendor/devhub-<短号>` 等开 PR。
+- 派部署（在关任务前；服务端 / 面板改了才派，同一 devhub 提交已有部署任务不重派；`for_task` 默认被 ship 的任务）→ 关任务（带 `plan_step`；自记任务 done 带合并提交和 PR）→ kit（合并前后 `release.sh --build` 比对，内容变了才从合并提交发布）→ 不派金丝雀。vendored 客户端和 devhub 不一致时推 `vendor/devhub-<短号>` 等开 PR。只合了 devhub、没有 devloop 任务时只派部署，用法见 `dispatch-for-executors.md`「合并」。
 - 所有者在面板「通过并合并」（repo-host 用 GitHub PR 的 merge commit 合、调 `task.merged` 记审计并置 done）后，派发方只跑 `ship --merged <任务号>=<合并提交>`：任务已是 done，跳过关任务，全量 / 部署 / 发 kit / 勾规划步骤照旧。
 - `dry_run`：合并前不推分支，合并后不关任务、`release.sh --dry-run`、不派部署、不推 vendor 分支。
 
@@ -89,7 +90,7 @@ git fetch origin && git merge origin/main
 - 结束钩子检查「## 参考」：状态 `进行中` / `待开始` 的规划没有这一节或内容为空 → 提醒一行“规划 X 缺“参考”一节：写参考了谁、借了什么”，同一份规划 24 小时内只提醒一次。
 - 「步骤」前写「## 依赖与并行」：哪几步互不依赖、可以同时开，哪几步要等哪一步，每一步能改哪些文件；同时开的步骤文件不重叠，要共享的状态先拆开。拆之前过一遍：哪几步必须先做、哪些能并行、哪些共享状态要先拆、最小的安全拆法。（所有者 2026-11-29，参考 pstack）。有依赖的步骤在这里写“接口：”（函数签名、字段、格式），按接口同批并行派；只有要用前一步产物（如部署等代码合并）才填 depends_on（见 skills/dispatch-and-watch）。
 - 每一步一行写全：做什么；改：文件；依赖：第 N 步（没有写“无”）；实测：具体场景 → 通过标准（如“删除在线设备 → 侧栏立刻不再列它”）。实测没做或没过，这一步不勾。步骤只写一行，不加子列表（子列表会被当成另一步）。
-- 规划每一步就是一个任务的大小：一条逻辑线、一个行为变化、一个实测、验收不超过 3 条、代码文件约 6 个封顶（不含测试、`.md` 文档和配置文件 `.json` `.yaml` `.yml` `.toml` `.ini` `.cfg` `.conf`），跨几个模块都行，有依赖的写“接口：”，不另附“任务拆分”表。派任务带 `plan_step` 时，这一步代码文件超过 6 个、或有依赖没写接口直接拒派；已完成 / 已搁置的规划不查，没写“改：”的步骤不拦。
+- 规划每一步就是一个任务的大小：一条逻辑线、一个行为变化、一个实测、验收不超过 3 条、代码文件约 6 个封顶（不含测试、`.md` 文档和配置文件 `.json` `.yaml` `.yml` `.toml` `.ini` `.cfg` `.conf`），跨几个模块都行，有依赖的写“接口：”，不另附“任务拆分”表。派任务带 `plan_step` 时，这一步代码文件超过 6 个、或有依赖没写接口直接拒派；确实不能拆，在步骤行写“不拆理由：<理由>”（到下一个“；”或行尾），超过 6 个只提醒、理由拼进任务 summary（同 `split_reason`），没写理由照旧拒派。已完成 / 已搁置的规划不查，没写“改：”的步骤不拦。
 - 核对：`devctl plan list <规划名>` 看步骤和勾选；`devctl plan tick <规划名>#<序号> [--note <说明>]` 勾一步（只改本地文件、不提交；最后一步勾完自动移进 `plans/archive/` 并从 `plans/README.md` 删掉这一行）。
 - 架构图：元素加 `data-step="N"`（可多个空格分隔）对应第 N 步，面板按进度着色并动起来；规划步骤变了同步改图；只涉及单个模块的画几个步骤框 + 箭头的流程图。画法：`viewBox` 宽 400、竖排（面板抽屉约 400px 宽，宽图会缩到看不清），字号 12 / 小字 10.5；只用基本图形和 fill/stroke 属性、不用 `<use>`，箭头只用 marker-start/end 且 marker 写 `markerUnits="userSpaceOnUse"`（否则箭头随线宽放大、盖住短线）；样式和脚本会被去掉。
 
@@ -121,6 +122,7 @@ git fetch origin && git merge origin/main
   （规划缺同名 `.svg`、普通任务的 `plan_step` 写错只提醒）。
 - `dispatch_task` / `amend_task` 的字段超 devhub 上限（title 200、summary 500、plan / acceptance / verify 每条 500 且最多 20 条、scope 每条 200）：签名前直接拒，报字段和实测字数。
 - `devctl check` 的错误与警告分级见 `PROTOCOL.md`“恢复”。
+- 删掉了基线已有的测试（`test*.py` 里的 `def test_` 或整个测试文件），而任务 scope 没有明确写出该测试文件：`task done` 拒绝并列出文件与测试名（`auto_scope` 的 `tests/` 不算授权）；scope 写明该文件就放行。
 - 交接文件里有像密钥/令牌的内容：`task handoff` 与 `task done` 都拒（绕过 handoff 直接写 `state/handoffs/` 也拦）。
 
 ## 自记任务（track）与钩子
@@ -142,5 +144,5 @@ git fetch origin && git merge origin/main
 
 ## 执行端钩子 `hub progress-check`
 
-每次工具调用后：进行中的任务最后一条执行端进度 ≥10 分钟，就在工具结果后附一行“CLD-xxxx 已 N 分钟没记进度”。同一任务 10 分钟最多一次；
-桥心跳、云端留言、devctl 自动记录不算；出错静默。由 `install.sh` 写进 `.claude/settings.json`。
+不再安装（CLD-1912）：claude 执行端带 `--setting-sources user` 不读项目钩子（CLD-0726），派发方会话里它什么都不做。
+`hub progress-check --hook` 保留为空操作（退出 0、不输出），已装仓库 `.claude/settings.json` 里的引用不报错。

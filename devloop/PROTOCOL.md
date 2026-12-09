@@ -9,7 +9,7 @@
 | --- | --- |
 | 所有者 | 定目标、改约束、批准例外；在面板对话里确认任务包 |
 | 派发方 | 建任务、定 scope 与验收、维护 `ARCHITECTURE.md`、审查、审计、合并、关闭；签名 |
-| 执行端 | 在 scope 内实现、提交、用 `devctl lean done` 写 `summary.md`（给人看）和 `summary.json`（程序读）（只有这一种模式，CLD-0762）；卡住加 `--blocked`（可带 `--kind input|failed`：input = 等派发方/所有者给信息、决定、权限、改 scope；failed = 试过两种办法都不行；缺省 failed，“方案待确认”开头自动 input） |
+| 执行端 | 在 scope 内实现、提交、用 `devctl lean done` 写 `summary.md`（给人看）和 `summary.json`（程序读）；卡住加 `--blocked`（可带 `--kind input|failed`：input = 等派发方/所有者给信息、决定、权限、改 scope；failed = 试过两种办法都不行；缺省 failed，“方案待确认”开头自动 input） |
 | 整理者 | 普通任务：把关闭的任务沉淀进踩坑、架构图、规划；偏好和约束只提建议（`docs/runbooks/memory-maintenance.md`） |
 | 讨论 | 只读回答，不改文件；沟通线另出任务包 |
 | 桥 | 设备上每仓库两条线，一条线一个令牌身份、同一时刻一个进程：**任务线**拉任务、验签、建本地任务、程序收尾、跑命令任务、回写进度、推送审分支、跑讨论；**沟通线**只跑讨论 |
@@ -56,7 +56,7 @@ backlog → ready → in_progress → review ──→ done
 桥：领取 → 克隆里 devctl loop 起执行者（精简简报）→ 执行者实现、提交、lean done → 程序收尾（桥检出里）：取回提交 → 合 main → verify → accept → handoff → done → 送审
 ```
 
-执行端只有这一种模式（CLD-0762）；代码根不是 git 仓库时桥不开工，日志写“不支持”。
+代码根不是 git 仓库时桥不开工，日志写“不支持”。
 桥跑 `devctl loop --workdir <克隆> --task <号> --runner "<命令>"`（执行者在克隆里跑，领取门禁在桥检出）；runner 非 0 退出则任务 blocked。
 桥只把克隆当数据读（fetch 任务分支、比文件），不在克隆里跑 git（`lib/devbridge/gitops.py` 的 fetch_clone / clone_changes）。
 执行端只实现、只跑相关测试，做完 `devctl lean done "<说明>" [--anomaly "…"] [--durable "…"] [--blocked "…"] [--kind input|failed]` 一条命令提交并写

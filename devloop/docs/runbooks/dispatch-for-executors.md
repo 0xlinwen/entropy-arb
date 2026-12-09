@@ -13,7 +13,9 @@
 
 云端会话直接连 `https://ws.lin-wen.com/mcp`（nginx 转到服务器上的 `hub mcp --http --listen 127.0.0.1:8770`，只听本机）。每个请求带 `Authorization: Bearer <devhub 令牌>`，按令牌角色给工具：dispatch 全套；view / audit 只读（`tools.py` 的 `READ_ONLY_TOOL_NAMES`）；其它（含 dev）为空并拒绝调用。服务器不存令牌、私钥和草稿；令牌只用于这一次请求。`memory_context` 没有本地仓库，读 devhub 上的项目文件，读不到会说明。
 
-写工具两步签名：第一步不带 `ts` / `signature` 调，返回 `{need_signature, ts, sign_payload, summary}`。先核对 `summary`（标题、工作区、指派对象、范围）和待签内容，再签（私钥只走管道，不落盘、不打印）：
+服务器代签（62 的 `devloop-mcp` 设了 `DEVLOOP_SERVER_SIGNING=1` 和 `DEVLOOP_SIGNING_KEY_FILE`）：写工具直接调用，一次完成，用服务器的 `ws-mcp` 钥匙签；新派发设备只要令牌。dev-1 和 repo-host 的信任名单里登记一次 `ws-mcp`（allow 含 merge）即可。没开代签时才走下面的两步签名。
+
+写工具两步签名（没开代签时）：第一步不带 `ts` / `signature` 调，返回 `{need_signature, ts, sign_payload, summary}`。先核对 `summary`（标题、工作区、指派对象、范围）和待签内容，再签（私钥只走管道，不落盘、不打印）：
 
 ```bash
 printf %s "$payload" | openssl dgst -sha256 -sign <(printf %s "$DEVLOOP_SIGNING_KEY" | base64 -d) | base64 -w0
@@ -21,7 +23,7 @@ printf %s "$payload" | openssl dgst -sha256 -sign <(printf %s "$DEVLOOP_SIGNING_
 
 带同样参数 + `ts` + `signature` 再调一次即提交；参数被改过，签名在执行端验不过。`ts` 超过 10 分钟拒绝，重新第一步。一个工具要签多处时 `sign_payload` / `signature` 是同样顺序的列表。
 
-远程 `ship` 不跑本机 git：两步签一条【合并任务】发到 `/acme/devloop` 的运维话题（令牌要有这个工作区的访问权），由 repo-host 合并。参数 `id`、`workspace`；`commit`（完整 40 位，默认取最新独立审计的 head）和 `repo`（默认 `0xlinwen/<项目名>`）可选；`batch` / `ready` / `merged` / `pr` 只在本机跑。第二步返回 `thread`、`result`（已发合并指令，等回执）和 `receipt`；回执看该运维话题：`【合并任务·回执】<任务号> ok <合并提交号>` 或 `fail <原因>`（面板或 `message.list`）。前提：repo-host 的信任名单给这把派发方钥匙 `allow` 含 `merge`。远程服务不改本机仓库和状态；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
+远程 `ship` 不跑本机 git：签一条【合并任务】发到 `/acme/devloop` 的运维话题（令牌要有这个工作区的访问权），由 repo-host 合并。参数 `id`、`workspace`；`commit`（完整 40 位，默认取最新独立审计的 head）和 `repo`（默认 `0xlinwen/<项目名>`）可选；`batch` / `ready` / `merged` / `pr` 只在本机跑。第二步返回 `thread`、`result`（已发合并指令，等回执）和 `receipt`；回执看该运维话题：`【合并任务·回执】<任务号> ok <合并提交号>` 或 `fail <原因>`（面板或 `message.list`）。前提：repo-host 的信任名单给这把派发方钥匙 `allow` 含 `merge`。远程服务不改本机仓库和状态；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
 
 ## 命令行调用
 
@@ -72,8 +74,10 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 | `notify_owner` | 给所有者发 Lark 通知（`text` ≤1000 字，不挡工作）；没配地址返回 `sent: false`。 |
 | `track` | 把派发方自己做的事记在面板上（自记任务），见下“track”。 |
 | `track_done` | 自记任务收尾：`id` 必填，`note`、`merge_commit`、`pr_url`、收尾四项可省；收尾字段只在这里收（四项与门禁见 `docs/runbooks/closeout-gates.md`）。 |
+| `note` | 账号级随记：`action` = create / update / get / board / list；见下“随记”。 |
 | `schedule_create` / `schedule` | 建定时任务（`every` 或 `cron` 二选一）/ `action=list`、`action=set`（要 `id`、`status`：active / paused / cancelled）。 |
-| `memory_context` | 完整记忆包（按需）：手上的工作、硬约束、偏好全文、安全红线、相关踩坑、进行中的规划。 |
+| `discussion` | 讨论记录：`action=create` / `update` / `get` / `list` / `archive` / `delete`，见下“讨论记录”。 |
+| `memory_context` | 完整记忆包（按需）：手上的工作、硬约束、偏好全文、安全红线、相关踩坑、进行中的规划、最近讨论。 |
 | `remote_config` | `action=trust_device`（`name` + 面板“本设备”的 `fingerprint`，`perm`：chat / task）、`untrust_device`（`name`）、`lark_webhook`（`url`）；细节见设备桥“网页聊天：登记设备”。 |
 
 `dispatch_task` 的非自明参数：
@@ -122,6 +126,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 1. `ship <任务>`（可带 `devhub: <devhub 分支>`）：先查派发方代码不落后 origin/main（MCP 不热加载，落后就停，`git merge origin/main` 后重连 MCP），再过独立审计关，试合进最新 main 并跑全量，过了推 `merge/<任务号小写>`，输出“可以开 PR：merge/<id> → main”。
 2. 开 PR `merge/<id>` → main，用 merge commit 合并（不 squash）。
 3. `ship <任务> merged: <合并提交或 PR 号>`（devhub 也合了带 `devhub_merged`）：核对只有审过的代码、查测过没有，再派部署 → 关任务 → 发 kit（内容变了才发）→ 不派金丝雀。
+- 只合了 devhub、没有 devloop 任务要合：`devctl ship --devhub-merged <devhub 的 40 位合并提交> --for-task <自记任务>` 只派部署（只改文档 / 测试不派；`--dry-run` 只说会派什么），不合 devloop、不跑全量、不关任务、不发 kit。MCP 的 `ship` 只给 `devhub_merged` 时走同一条路；远程模式仍拒绝它。
 
 `dry_run` 只说会做什么；批量 `ship batch: [A, B, C]` 只跑一次全量，之后 `ship batch: ["A=<PR>", "B=<PR>"]` 逐个关；`ready: true, limit: N` 自动选审过的。
 
@@ -138,7 +143,11 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 
 ## 审计简报（`devctl audit-brief`）
 
-派独立审计前用它生成简报：`devctl audit-brief <任务> [--tier light|deep|auto] [--base <ref>] [--since <sha>] [--ref <分支|提交>]`。任务、验收、范围从 devhub 取，分支按 `wip` 同一套找；`deep` 判签名 / 执行 / 合并关口类改动并附攻击用例。审计者照简报格式回：通过第一行 `独立审计通过：<短提交号>`，否则 `REWORK` 加 文件:行。
+派审查前用它生成简报：`devctl audit-brief <任务> [--base <ref>] [--since <sha>] [--ref <分支|提交>]`。任务、验收、范围从 devhub 取，分支按 `wip` 同一套找；等级按任务签的 review_level 和实际改动算（只升不降，`--tier` 只保留兼容）：
+- 低：只改知识 / 文档 / 规划 / 配置值 / 白名单测试文件（受保护路径、`.claude/`、测试运行器 / 辅助 / 配置永远不算低），免审随批合并。
+- 中：一个审查员只做三件事——改动对照验收、跑一遍任务的验收场景、最多改坏 3 处确认测试是真的，只报挡合并的问题。
+- 高：中的三件事 + 查改动函数的所有调用方。
+没有攻击用例。审计者照简报格式回：通过第一行 `独立审计通过：<短提交号>`，否则 `REWORK` 加 文件:行。
 
 ## 由谁做（assignee）
 
@@ -152,6 +161,32 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 
 - 自记任务（assignee 是自己、不签名、执行者不领、done 不要审计）：新建填 `title`，更新填 `id`；`status` = todo / doing / review / blocked / done / cancelled（review = 交独立审计），`note` ≤500 字，`step` = 做完第几步，收尾用 `track_done`；已结束的写 note 不改状态（要改带 `reopen: true`）。
 - 其余见 `docs/runbooks/closeout-gates.md`“自记任务（track）与钩子”：自动进度的触发点、`until`、`branch` 关联与补记、`plan` / `plan_file` 的解析、`plan_step`、结束钩子（`hub track-check`）。
+
+## 随记（note）
+
+所有者说“记一下 / 回头看”时记成随记，不用 track 待办代替。随记不是任务：不签名、不派执行端，账号级、不挂工作区。
+
+- `create`：`kind`（idea 想法 / todo 待做）、`title`（≤120 字），可带 `body`、`due`（YYYY-MM-DD）、`refs`（来源编号 `CLD-…` / `DSC-…` / `N-…`，≤10 个）、`book`（本子路径）。
+- `update`：`id` + 要改的字段（含 `book`）；改成 done / cancelled 时状态时间由服务器记。
+- `get`：按 `id` 读一条；`board` 回四列；`list` 按 `state_at` 倒序，可筛 `kind` / `q` / `month`（YYYY-MM）和 `limit`。`board` / `list` 的 `book` 给本子路径只看这个本子，给 `目录/*` 看目录下全部，不给看全部。
+- `books`：列本子（`{books: [{path, total, open}], unfiled}`）；`book_create`：建本子，`path` 如 `交易/套利`（最多两层，已有报 conflict）。
+- 只读令牌只能 `get` / `board` / `list` / `books`（不能 `book_create`）；记忆包“还开着的随记”列最近 5 条想法和待做，有本子的带本子名。
+
+## 讨论记录（discussion）
+
+何时写、写什么见 `knowledge/PREFERENCES.md`「跟所有者沟通」；之后任何会话按编号读：
+
+```bash
+devloop/bin/hub call discussion '{"action": "create", "title": "讨论记录与看板", "summary": "定了做法", "conclusions": ["看板还是四列"]}'
+devloop/bin/hub call discussion '{"action": "list", "limit": 5}'                 # 未归档：置顶在前，其余按更新时间倒序
+devloop/bin/hub call discussion '{"action": "get", "id": "DSC-0001"}'            # 归档的也能读
+devloop/bin/hub call discussion '{"action": "archive", "id": "DSC-0001"}'        # = update archived=true
+```
+
+- 字段：`summary`（一段摘要）、`question`、`conclusions` / `decided` / `open`（一页一句话）、`tasks` / `plans`（关联任务号、规划名）、`pinned`；上限（标题 80 字、摘要 160 字、每条 500 字、每个列表 20 条）由 devhub 校验，超了报 `bad_field`，不截断。
+- 归档后不进 `list` 默认结果和记忆包，按 `id` 仍能读；`delete` 彻底删除，已派任务不受影响。
+- 只读令牌（view / audit）只有 `get` / `list`；执行端、讨论身份没有这个工具。
+- 记忆包末尾“最近讨论”列未归档前 5 条 `DSC-编号 标题`；devhub 没有这个动作或读不到时这一节不出现，其余内容不变。
 
 ## 执行者精简模式（唯一的执行方式）
 

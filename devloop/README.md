@@ -34,7 +34,7 @@
 | 路径 | 内容 |
 | --- | --- |
 | `bin/devctl` | 转发入口：exec 设备上的桥程序 `~/.devloop/devloop/bin/devctl`；唯一状态写入口（任意目录可执行） |
-| `bin/hub` | 转发入口：exec `~/.devloop/devloop/bin/hub`；派发方命令行、`hub mcp`、`hub track-check` / `progress-check` 钩子 |
+| `bin/hub` | 转发入口：exec `~/.devloop/devloop/bin/hub`；派发方命令行、`hub mcp`、`hub track-check` 钩子（`hub progress-check` 不再安装，保留给旧安装） |
 | `lib/`、`bin/merge-driver`、`bin/devloop` | 程序代码与合并驱动：只在设备 `~/.devloop/devloop/` 和框架源仓库里，项目仓库不装（分工见 `ARCHITECTURE.md`） |
 | `device/` | 设备程序（只在框架仓库，发布到 `~/.devloop`）：`device/bin/devloop`、`device/bin/agent-runner.sh`、MCP 配置 `device/config/` |
 | `ARCHITECTURE.md`、`CONSTRAINTS.md`、`PROTOCOL.md` | 方向与边界、红线、循环协议 |

@@ -18,3 +18,4 @@ venv/
 __pycache__/
 devloop/state/*
 !devloop/state/project.json
+.DS_Store

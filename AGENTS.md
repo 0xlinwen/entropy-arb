@@ -4,11 +4,11 @@
 本仓库是**代码仓库**；`devloop/` 是辅助层与项目记忆（任务、决策、偏好、踩坑、文档）。
 代码不依赖它构建，但它是项目历史，必须随仓库保留（`state/` 是本机缓存，不进 git，只留 `state/project.json`）。所有路径相对仓库根目录。
 
-记忆和规矩在哪，看目录地图（会话开始、压缩后自动给；没自动给就运行 `devloop/bin/hub memory-context --hook`），细节按需读。
+记忆和规矩在哪，看目录地图（会话开始、压缩后自动给；没自动给就运行 `devloop/bin/hub memory-context --hook`），细节按需读。执行端 / 讨论会话启动时不给目录地图，只在压缩后给一句简报路径。
 
 ## 硬约束（一行一条，细节以 `devloop/CONSTRAINTS.md` 为准，执行端简报只给路径）
 1. C-001/C-004 状态只经 `devloop/bin/devctl` / MCP 工具写（本机 `state/` 是缓存，以 devhub 为准）；生成物不手改。
-2. C-003 收尾：执行者只提交、写 `state/artifacts/<任务号>/summary.md`，由程序合 main、verify、交接、送审（只有这一种模式）；人工收尾用 devctl 分步 `task verify → task accept → task handoff → task done`。
+2. C-003 收尾：执行者只提交、写 `state/artifacts/<任务号>/summary.md`，由程序合 main、verify、交接、送审；人工收尾用 devctl 分步 `task verify → task accept → task handoff → task done`。
 3. C-012 只改任务 scope 内的文件；范围、方向、规则与框架由派发方定，执行者不改。
 4. C-010 令牌、密钥不入库、不进对话、不进任务。
 5. C-013 卡住就停：越界、验收有歧义、两种办法都失败 → `blocked` 写清原因。
@@ -22,11 +22,14 @@
 4. 回复只放完成任务需要的内容，不贴整份配置或大段日志。
 
 ## 派发方规则（用 `devloop` MCP；工具用法见 `devloop/docs/runbooks/dispatch-for-executors.md`，协作偏好见通用偏好与 `devloop/knowledge/PREFERENCES.md`）
-1. 派任务前把范围、验收、验证命令写具体；部署、只读核对、运维这类不改代码的任务设 `auto_close`（部署再带 `for_task`）。
-2. 送审的任务审查后再调 `audit`，不通过给返工意见；通过后开 PR、用 merge commit 合并（不 squash），再调 `close_task` 关闭（收尾四项见 `devloop/docs/runbooks/closeout-gates.md`）。
-3. 派发方自己做的事（开路实现、审查、合并、部署、发布）用 `track` 记；派工给子代理时要求它们每个里程碑自己 `track`。
-4. 讨论出要拆成多个任务、新模块或功能、跨仓库的工作，先写规划（`devloop/plans/`）再派任务（C-016）；涉及多个模块时附一张架构图（同名 .svg）。讨论中调整了目标、步骤或架构，先更新对应规划和架构图，再派新任务。
-5. 不读、不转述令牌和密钥类内容。
+1. 派任务前先读技能 `dispatch-and-watch`（远程写工具返回 `need_signature` 时再读 `remote-sign`），审送审任务前先读 `independent-review`。
+2. 要在所有者的机器或服务器上跑命令、找文件、读配置，自己派，不让所有者跑：Mac 上白名单里的命令（`cat`、`grep`、`git` 这类）用 `run_command`；白名单外的（`find` 这类）或要多步的，用 `dispatch_task` 派只读免审任务（`auto_close`），结果让执行者写进 `lean done` 的说明；62 服务器上的事派给 dev-1，从 Mac ssh 过去（和部署同一条路）。只有签令牌、动私钥、要所有者拍板的才找所有者，一次要齐。
+3. 派任务前把范围、验收、验证命令写具体；部署、只读核对、运维这类不改代码的任务设 `auto_close`（部署再带 `for_task`）。
+4. 送审的任务审查后再调 `audit`，不通过给返工意见；通过后开 PR、用 merge commit 合并（不 squash），再调 `close_task` 关闭（收尾四项见 `devloop/docs/runbooks/closeout-gates.md`）。
+5. 派发方自己做的事（开路实现、审查、合并、部署、发布）用 `track` 记；派工给子代理时要求它们每个里程碑自己 `track`。
+6. 讨论出要拆成多个任务、新模块或功能、跨仓库的工作，先写规划（`devloop/plans/`）再派任务（C-016）；涉及多个模块时附一张架构图（同名 .svg）。讨论中调整了目标、步骤或架构，先更新对应规划和架构图，再派新任务。
+7. 不读、不转述令牌和密钥类内容。
+8. 新项目接入后，先在主仓库根按 `devloop/knowledge/ENVIRONMENTS.md` 装好本机依赖（`.venv`、`node_modules` 这类）并实跑一次 verify 命令；没跑通前不派依赖这套环境的改代码任务。
 
 ## 命令（任意目录可执行，devctl 自动以 `devloop/` 为根）
 ```bash
@@ -41,7 +44,7 @@ devloop/bin/devctl check
 冲突时的优先级：`devloop/ARCHITECTURE.md`、`devloop/CONSTRAINTS.md` 与本文件的“项目专属” > 当前任务简报 > 旧任务的交接与代码注释（交接是历史记录）。
 
 ## 代码与记忆
-做完写三五句说明（改了什么、验证结果、发现的异常）；踩坑、架构图、规划由整理者任务定期沉淀，偏好和约束由派发方确认后再改。
+做完写简短说明（改了什么、验证结果、发现的异常），够审查的人判断就停；踩坑、架构图、规划由整理者任务定期沉淀，偏好和约束由派发方确认后再改。
 验证命令在任务里写明，默认在代码仓库根执行。
 <!-- devloop:end -->
 
