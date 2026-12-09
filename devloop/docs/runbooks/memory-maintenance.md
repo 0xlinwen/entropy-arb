@@ -79,6 +79,15 @@ devloop/bin/devctl memory consolidate [--runner '<命令>'] [--if-due]       # �
 - 仓库外（mac/server/devhub）：原件是 `devloop/docs/runbooks/pitfall-sweep-external-schedule.json`，每周日 `17 4 * * 0`（+08:00），gate `devloop/bin/devctl pitfall due external`（没有没核过或满 7 天的就安静结束），核对 checked 早于 7 天前的条目；只读，ssh 每台只连一次、命令合并串行、相邻两台间隔 ≥25 秒、不读凭据，devhub 用 `gh api` 只读，核过写 checked。
 - 建 / 改模板：命令同上一节，把 `--file` 换成新 JSON 的路径；建好后取消旧的定时任务。
 
+## 代码库体检（每天）
+
+原件是 `devloop/docs/runbooks/health-schedule.json`，每天 `17 3 * * *`（+08:00），只读、结论写进说明。gate 是 `devloop/bin/devctl health due`：只用 git 算 ①代码量、②谁在长、③防御写法（阈值同模板），全绿就安静结束（不建可见任务、不进已完成；所有者 2026-12-09），有黄红才开完整体检，进度里带 gate 列的清单。
+
+## 规则日报（每天）
+
+模板是 `devloop/docs/runbooks/rule-report-schedule.json`：`43 9 * * *`（+08:00），gate 是 `devloop/bin/hub rules report --notify`。
+gate 汇总近 24 小时触发次数、近 7 天趋势（连续 3 天触发的建议升级成拦截）、没有检查点的规则和返工原因标签，有内容才发所有者；没有事件直接退出 0，桥安静运行（不建可见任务、不进已完成）。连不上 devhub 退出 1，转成可见运行让所有者看到。建 / 改模板命令同上一节。
+
 ## 版本与回滚
 
 ```bash

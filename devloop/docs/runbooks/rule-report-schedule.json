@@ -1,0 +1,21 @@
+{
+  "assignee": "dev-1",
+  "title": "规则日报",
+  "cron": "43 9 * * *",
+  "tz": "+08:00",
+  "gate": "devloop/bin/hub rules report --notify",
+  "summary": "每天把规则事件汇总成日报发所有者：近 24 小时触发次数、近 7 天趋势与升级建议、没有检查点的规则、返工原因标签。没有事件就安静结束，不建可见任务、不进已完成。",
+  "plan": [
+    "gate 已发日报；走到这里说明连不上 devhub，查网络和令牌后 lean done 写原因。"
+  ],
+  "acceptance": [
+    "有事件的早上所有者在 devhub 收到日报",
+    "没有事件时这一轮安静结束、不进已完成"
+  ],
+  "scope": [
+    "devloop/"
+  ],
+  "verify": [
+    "git diff --quiet HEAD"
+  ]
+}

@@ -11,9 +11,11 @@ docs/runbooks/closeout-gates.md
 docs/runbooks/code-cleanup.md
 docs/runbooks/curator-schedule.json
 docs/runbooks/dispatch-for-executors.md
+docs/runbooks/health-schedule.json
 docs/runbooks/memory-maintenance.md
 docs/runbooks/pitfall-sweep-external-schedule.json
 docs/runbooks/pitfall-sweep-schedule.json
+docs/runbooks/rule-report-schedule.json
 knowledge/DURABLE.md
 knowledge/ENVIRONMENTS.md
 knowledge/GLOSSARY.md
