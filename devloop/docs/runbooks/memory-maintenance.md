@@ -62,10 +62,11 @@ devloop/bin/devctl memory consolidate [--runner '<命令>'] [--if-due]       # �
   4. 台账：材料里本轮新出现的待确认逐条 `devctl memory durable record`（键都在 `DURABLE.md`；能判定的记已落地 / 已过时 / 重复 / 不采纳并写去向或理由，拿不准的记待确认并写建议去向）；台账里仍待确认、能判定的改状态；要改偏好或约束的只记待确认。
   5. 冲突：和偏好、约束、ADR、现有踩坑对不上的，原文都不改，说明里写“冲突”一节（双方出处、哪边是所有者决定）。
   6. 固化：同一种手工流程出现 3 次以上，用 `lean done --durable` 提议，写次数和建议形式。
-  7. 架构图：改了模块文件或场景步骤就更新 `devloop/architecture.json`，`devctl arch check` 通过。
-  8. 规划：只勾有合并证据（PR / 合并提交）的步骤，不改其它文字。
-  9. 偏好、约束：不直接改，要改的用 `lean done --durable` 作待确认提议。
-  10. 说明靠前位置写一行 `整理到：<材料“整理范围”的结束时间>`。
+  7. 升级：读材料「近 7 天规则事件」，连续 3 天触发或标了“建议升级成拦截”的规则，用 `lean done --durable "建议升级：<编号> 从提醒改成拦截（依据：…次数…）"` 提议；没有就跳过；不自己改代码、钩子、偏好或约束。
+  8. 架构图：改了模块文件或场景步骤就更新 `devloop/architecture.json`，`devctl arch check` 通过。
+  9. 规划：只勾有合并证据（PR / 合并提交）的步骤，不改其它文字。
+  10. 偏好、约束：不直接改，要改的用 `lean done --durable` 作待确认提议。
+  11. 说明靠前位置写一行 `整理到：<材料“整理范围”的结束时间>`。
 - 范围、验收、验证：见 JSON 的 `scope`、`acceptance`、`verify`（不在这里重复）。
 - 改模板：改 JSON → `DEVLOOP_WORKSPACE=<仓库> devloop/bin/hub call schedule_create --file devloop/docs/runbooks/curator-schedule.json`（工作区取这个环境变量；也可以不用 `--file`，直接在参数里给 `workspace`）→ 新的建好后取消旧的：`devloop/bin/hub call schedule '{"action":"set","id":"SCH-…","status":"cancelled"}'`。
 - 合并后派发方在自己那边 `devctl memory digest --mark --until <同一个时间>`（本机整理点；devhub 上按标题 + `整理到：` 认）；说明里有“冲突”一节的，派发方审完把冲突逐条发给所有者定（`notify_owner`），定了再改对应文件
