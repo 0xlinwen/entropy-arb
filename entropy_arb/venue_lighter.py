@@ -228,9 +228,11 @@ class LighterVenue:
                             self.book, notify).run(stop),
             name=f"book-{self.key}")]
         if live:
+            creds = self.conf.lighter_creds
+            assert creds is not None and creds.account_index is not None
             self.orders_feed = AccountOrdersFeed(
                 self.name, self.profile.ws_url, self.market_id,
-                self.conf.lighter_creds.account_index, self.signer)
+                creds.account_index, self.signer)
             tasks.append(asyncio.create_task(self.orders_feed.run(stop),
                                              name=f"acct-{self.key}"))
         return tasks

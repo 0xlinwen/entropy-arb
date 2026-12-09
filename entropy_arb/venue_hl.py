@@ -125,6 +125,7 @@ class HLVenue:
     def init_signer(self) -> None:
         c = self.conf.hl_creds
         assert c is not None and c.complete, f"[{self.name}] missing credentials"
+        assert c.private_key is not None
         try:
             from hyperliquid.utils import signing as hl_signing
         except ImportError as e:
@@ -183,6 +184,7 @@ class HLVenue:
                          reduce_only: bool = False) -> dict:
         assert self.account is not None and self.asset_id >= 0
         s = self._signing
+        assert s is not None
         cloid = self._next_cloid()
         order_req = {"coin": self.coin, "is_buy": is_buy, "sz": round(qty, 8),
                      "limit_px": limit_px,
