@@ -21,6 +21,7 @@ Threshold model (fixed numbers the user derives from recorded minute data):
 """
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
@@ -223,6 +224,8 @@ def _validate(node: Any, schema: Dict[str, Any], path: str = "") -> None:
         elif want is float:
             if not isinstance(val, (int, float)) or isinstance(val, bool):
                 raise ConfigError(f"'{here}' must be a number, got {val!r}")
+            if not math.isfinite(val):
+                raise ConfigError(f"'{here}' must be a finite number, got {val!r}")
         elif want is int:
             if not isinstance(val, int) or isinstance(val, bool):
                 raise ConfigError(f"'{here}' must be an integer, got {val!r}")
@@ -247,7 +250,30 @@ def _env_s(name: str) -> Optional[str]:
 
 def _env_i(name: str) -> Optional[int]:
     v = os.getenv(name)
-    return int(v) if v not in (None, "") else None
+    if v in (None, ""):
+        return None
+    try:
+        return int(v)
+    except ValueError:
+        raise ConfigError(f"{name} must be an integer, got {v!r}") from None
+
+
+def _check_bounds(cfg: Config) -> None:
+    for venue, name in ((cfg.entropy, "entropy"), (cfg.hedge, "hedge")):
+        if venue.fee_bps < 0:
+            raise ConfigError(f"{name}.taker_fee_bps must be >= 0, "
+                              f"got {venue.fee_bps!r}")
+        if venue.cap_usd <= 0:
+            raise ConfigError(f"{name}.max_position_usd must be > 0, "
+                              f"got {venue.cap_usd!r}")
+    if cfg.staleness_sec <= 0:
+        raise ConfigError(f"execution.staleness_sec must be > 0, "
+                          f"got {cfg.staleness_sec!r}")
+    if cfg.min_order_notional > cfg.max_order_notional:
+        raise ConfigError(
+            f"sizing.min_order_notional_usd ({cfg.min_order_notional!r}) "
+            f"must not exceed max_order_notional_usd "
+            f"({cfg.max_order_notional!r})")
 
 
 # -------------------------------------------------------------------- loading
@@ -334,7 +360,7 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
                                        _env_s("LIGHTER_API_PRIVATE_KEY")),
         )
 
-    return Config(
+    cfg = Config(
         symbol=symbol,
         hedge_venue=hedge_venue,
         entropy=entropy,
@@ -367,3 +393,5 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
         dashboard=bool(_get(raw, "logging", "dashboard", True)),
         log_file=_get(raw, "logging", "file", "logs/engine.log"),
     )
+    _check_bounds(cfg)
+    return cfg
