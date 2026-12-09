@@ -49,8 +49,12 @@ class StubVenue:
 
 
 def render(eng, lang="en") -> str:
-    dash = Dashboard(eng, BufferLogHandler(), "logs/engine.log", lang=lang)
-    console = Console(record=True, width=120, force_terminal=True)
+    # width and height together: rich's Console.size returns 80x25 and
+    # ignores width on TERM=dumb, which truncated the direction column.
+    # 160 keeps the side-by-side venues/session grid unclipped.
+    console = Console(record=True, width=160, height=50, force_terminal=True)
+    dash = Dashboard(eng, BufferLogHandler(), "logs/engine.log", lang=lang,
+                     console=console)
     console.print(dash._safe_render())
     return console.export_text()
 
