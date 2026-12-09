@@ -20,7 +20,7 @@ import logging
 import os
 import time
 from collections import deque
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union, cast
 
 import aiohttp
 
@@ -31,6 +31,8 @@ from .venue_hl import HLVenue
 from .venue_lighter import LighterVenue
 
 log = logging.getLogger("engine")
+
+Venue = Union[HLVenue, LighterVenue]
 
 CSV_HEADER = ["ts", "direction", "buy_venue", "sell_venue", "qty",
               "buy_limit", "sell_limit", "buy_notional", "sell_notional",
@@ -45,9 +47,10 @@ class Engine:
         self.cfg = cfg
         self.record_only = record_only
         self.session: Optional[aiohttp.ClientSession] = None
-        self.entropy = None
-        self.hedge = None
-        self.venues: Dict[str, object] = {}
+        # set in _run_inner(); kept as None until then for the dashboard
+        self.entropy: Venue = None  # type: ignore[assignment]
+        self.hedge: Venue = None  # type: ignore[assignment]
+        self.venues: Dict[str, Venue] = {}
         self.recorder: Optional[MinuteRecorder] = None
         self.markets_ready = False
         self.stop = asyncio.Event()
@@ -155,11 +158,14 @@ class Engine:
             self.entropy.init_signer()
             self.hedge.init_signer()
             if self.hedge.kind == "hl":
-                self.entropy.share_nonces_with(self.hedge)
-        if (self.hedge.kind == "hl"
-                and self.entropy._query_address()
-                and self.entropy._query_address() == self.hedge._query_address()):
-            self.hedge.include_core_equity = False  # shared account: count once
+                cast(HLVenue, self.entropy).share_nonces_with(
+                    cast(HLVenue, self.hedge))
+        entropy = cast(HLVenue, self.entropy)
+        hedge = cast(HLVenue, self.hedge)
+        if (hedge.kind == "hl"
+                and entropy._query_address()
+                and entropy._query_address() == hedge._query_address()):
+            hedge.include_core_equity = False  # shared account: count once
 
         self._step = 10 ** -min(self.entropy.size_decimals,
                                 self.hedge.size_decimals)
@@ -432,10 +438,14 @@ class Engine:
             buy.send_taker(is_buy=True, qty=plan.qty, limit_px=buy_bound),
             sell.send_taker(is_buy=False, qty=plan.qty, limit_px=sell_bound),
             return_exceptions=True)
-        binfo, sinfo = (r if isinstance(r, dict) else
-                        {"status": "send-failed", "filled_base": 0.0,
-                         "avg_px": None, "err": repr(r), "unresolved": False}
-                        for r in res)
+        binfo: Dict[str, Any] = (
+            res[0] if isinstance(res[0], dict) else
+            {"status": "send-failed", "filled_base": 0.0, "avg_px": None,
+             "err": repr(res[0]), "unresolved": False})
+        sinfo: Dict[str, Any] = (
+            res[1] if isinstance(res[1], dict) else
+            {"status": "send-failed", "filled_base": 0.0, "avg_px": None,
+             "err": repr(res[1]), "unresolved": False})
         for v, info, side in ((buy, binfo, "buy"), (sell, sinfo, "sell")):
             if info.get("err"):
                 log.error("[%s] %s leg: %s", v.name, side, info["err"])
@@ -611,7 +621,7 @@ class Engine:
             except Exception as e:
                 if strict:
                     raise RuntimeError(
-                        f"[{v.name}] cannot fetch starting position: {e!r}")
+                        f"[{v.name}] cannot fetch starting position: {e!r}") from e
                 # exchange unreachable (e.g. scheduled maintenance): pause
                 # trading and keep probing until it answers again
                 n = self._venue_fetch_fails.get(v.key, 0) + 1
