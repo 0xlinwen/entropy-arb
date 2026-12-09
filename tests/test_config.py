@@ -102,6 +102,52 @@ def test_nonpositive_band():
                  "must be > 0")
 
 
+def test_nonfinite_numbers_rejected():
+    for raw in (".nan", ".inf", "-.inf"):
+        expect_error("thresholds:\n"
+                     "  midline_bps: 5\n"
+                     f"  upper_bps: {raw}\n"
+                     "  lower_bps: 3\n",
+                     "must be a finite number")
+    expect_error(MINIMAL + "\nentropy:\n  taker_fee_bps: .inf\n",
+                 "must be a finite number")
+
+
+def test_negative_fee_rejected():
+    expect_error(MINIMAL + "\nentropy:\n  taker_fee_bps: -1\n",
+                 "entropy.taker_fee_bps must be >= 0")
+    expect_error(MINIMAL + "\nhedge:\n  taker_fee_bps: -0.5\n",
+                 "hedge.taker_fee_bps must be >= 0")
+
+
+def test_nonpositive_position_cap_rejected():
+    expect_error(MINIMAL + "\nentropy:\n  max_position_usd: 0\n",
+                 "entropy.max_position_usd must be > 0")
+    expect_error(MINIMAL + "\nhedge:\n  max_position_usd: -5\n",
+                 "hedge.max_position_usd must be > 0")
+
+
+def test_nonpositive_staleness_rejected():
+    expect_error(MINIMAL + "\nexecution:\n  staleness_sec: 0\n",
+                 "execution.staleness_sec must be > 0")
+
+
+def test_min_notional_exceeds_max_rejected():
+    expect_error(MINIMAL + "\nsizing:\n"
+                 "  max_order_notional_usd: 10\n"
+                 "  min_order_notional_usd: 100\n",
+                 "must not exceed max_order_notional_usd")
+
+
+def test_invalid_env_int_rejected():
+    os.environ["LIGHTER_ACCOUNT_INDEX"] = "abc"
+    try:
+        expect_error(MINIMAL, "LIGHTER_ACCOUNT_INDEX must be an integer",
+                     hedge="lighter")
+    finally:
+        del os.environ["LIGHTER_ACCOUNT_INDEX"]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):
