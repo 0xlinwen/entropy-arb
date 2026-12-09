@@ -49,10 +49,10 @@ class OrderBook:
 
     # ---- Hyperliquid full snapshot ----
     def apply_hl(self, levels: list) -> None:
-        self.bids = {float(l["px"]): float(l["sz"])
-                     for l in levels[0] if float(l["sz"]) > 0}
-        self.asks = {float(l["px"]): float(l["sz"])
-                     for l in levels[1] if float(l["sz"]) > 0}
+        self.bids = {float(lvl["px"]): float(lvl["sz"])
+                     for lvl in levels[0] if float(lvl["sz"]) > 0}
+        self.asks = {float(lvl["px"]): float(lvl["sz"])
+                     for lvl in levels[1] if float(lvl["sz"]) > 0}
         self.ready = True
         self.last_update_ts = time.time()
         self.touch()

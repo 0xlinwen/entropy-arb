@@ -288,7 +288,7 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
         raise ConfigError(
             f"config file '{config_file}' not found — copy config.example.yaml "
             f"to config.yaml and edit it / 未找到配置文件，请先复制 "
-            f"config.example.yaml 为 config.yaml 并修改")
+            f"config.example.yaml 为 config.yaml 并修改") from None
     _validate(raw, _SCHEMA)
 
     symbol = (symbol or "").strip()
@@ -380,7 +380,8 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
         hedge_slippage_bps=float(_get(raw, "execution", "hedge_slippage_bps", 20.0)),
         net_tolerance_base=float(_get(raw, "execution", "net_tolerance_base", 0.001)),
         max_consecutive_errors=int(_get(raw, "execution", "max_consecutive_errors", 3)),
-        rate_limit_pause_sec=float(_get(raw, "execution", "rate_limit_pause_sec", 10.0)),
+        rate_limit_pause_sec=float(
+            _get(raw, "execution", "rate_limit_pause_sec", 10.0)),
         staleness_sec=float(_get(raw, "execution", "staleness_sec", 10.0)),
         reconcile_sec=float(_get(raw, "execution", "reconcile_sec", 15.0)),
         venue_probe_sec=float(_get(raw, "execution", "venue_probe_sec", 30.0)),

@@ -31,7 +31,7 @@ import math
 import os
 import time
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional, TextIO, Tuple
 
 from .book import OrderBook
 
@@ -108,10 +108,10 @@ class MinuteRecorder:
         self.interval_sec = interval_sec
         self.rows_written = 0
         self._agg: Optional[_MinuteAgg] = None
-        self._fh = None
-        self._writer = None
+        self._fh: Optional[TextIO] = None
+        self._writer: Optional[Any] = None
 
-    def _open(self) -> None:
+    def _open(self) -> Tuple[TextIO, Any]:
         d = os.path.dirname(self.path)
         if d:
             os.makedirs(d, exist_ok=True)
@@ -123,21 +123,24 @@ class MinuteRecorder:
                                 self.path, self.path)
                     os.replace(self.path, self.path + ".old")
         new = not os.path.exists(self.path) or os.path.getsize(self.path) == 0
-        self._fh = open(self.path, "a", newline="")
-        self._writer = csv.writer(self._fh)
+        fh = open(self.path, "a", newline="")
+        writer = csv.writer(fh)
+        self._fh, self._writer = fh, writer
         if new:
-            self._writer.writerow(HEADER)
-            self._fh.flush()
+            writer.writerow(HEADER)
+            fh.flush()
         log.info("recording 1-minute orderbook data -> %s", self.path)
+        return fh, writer
 
     def _flush_agg(self) -> None:
         if self._agg is None or self._agg.n == 0:
             self._agg = None
             return
-        if self._writer is None:
-            self._open()
-        self._writer.writerow(self._agg.row())
-        self._fh.flush()
+        fh, writer = self._fh, self._writer
+        if fh is None or writer is None:
+            fh, writer = self._open()
+        writer.writerow(self._agg.row())
+        fh.flush()
         self.rows_written += 1
         self._agg = None
 
@@ -152,7 +155,8 @@ class MinuteRecorder:
             return
         e_bid, e_ask = self.entropy_book.best_bid(), self.entropy_book.best_ask()
         h_bid, h_ask = self.hedge_book.best_bid(), self.hedge_book.best_ask()
-        if None in (e_bid, e_ask, h_bid, h_ask):
+        if (e_bid is None or e_ask is None
+                or h_bid is None or h_ask is None):
             return
         if self._agg is None:
             self._agg = _MinuteAgg(minute)
