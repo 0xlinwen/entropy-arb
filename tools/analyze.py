@@ -39,25 +39,40 @@ def pctl(sorted_vals: list, q: float) -> float:
 
 
 def load_rows(path: str, hours: float, min_samples: int) -> list:
+    """Load usable minutes: finite values only, sorted by minute_ts, one row
+    per minute (the last recorded row wins for duplicate timestamps)."""
     cutoff = time.time() - hours * 3600 if hours > 0 else 0.0
     rows = []
     with open(path, newline="") as fh:
         for r in csv.DictReader(fh):
             try:
-                if float(r["minute_ts"]) < cutoff:
+                ts = float(r["minute_ts"])
+                if ts < cutoff:
                     continue
                 if int(r["samples"]) < min_samples:
                     continue
-                rows.append({
-                    "ts": float(r["minute_ts"]),
+                row = {
+                    "ts": ts,
                     "prem": float(r["premium_close_bps"]),
                     "prem_mean": float(r["premium_mean_bps"]),
                     "sell_max": float(r["sell_edge_max_bps"]),
                     "buy_max": float(r["buy_edge_max_bps"]),
-                })
+                }
             except (KeyError, ValueError):
                 continue
-    return rows
+            if not all(math.isfinite(row[k]) for k in
+                       ("ts", "prem", "prem_mean", "sell_max", "buy_max")):
+                continue
+            rows.append(row)
+
+    rows.sort(key=lambda r: r["ts"])
+    deduped = []
+    for row in rows:
+        if deduped and row["ts"] == deduped[-1]["ts"]:
+            deduped[-1] = row           # stable sort: last recorded wins
+        else:
+            deduped.append(row)
+    return deduped
 
 
 def main() -> None:
@@ -90,12 +105,16 @@ def main() -> None:
             sys.exit(1)
 
     span_h = (rows[-1]["ts"] - rows[0]["ts"]) / 3600.0 + 1 / 60.0
+    # rate per day over the minutes actually recorded, not over wall-clock
+    # span: recording gaps must not deflate the firing frequency (per_day)
+    per_day = 24.0 * 60.0 / len(rows)
     prem = sorted(r["prem"] for r in rows)
     mean = sum(prem) / len(prem)
     var = sum((x - mean) ** 2 for x in prem) / len(prem)
     median = pctl(prem, 50)
 
-    print(f"\n=== {args.csv}: {len(rows)} minutes over {span_h:.1f}h ===\n")
+    print(f"\n=== {args.csv}: {len(rows)} valid minutes over {span_h:.1f}h "
+          f"===\n")
     print("premium of Entropy over hedge, minute close (bps) / "
           "Entropy 相对对冲腿的溢价:")
     print(f"  mean {mean:+.2f}   std {math.sqrt(var):.2f}   "
@@ -119,7 +138,6 @@ def main() -> None:
     print(f"  {'band bps':>9} | {'SELL entropy':>17} | {'BUY entropy':>17}")
     print(f"  {'':>9} | {'minutes':>8} {'per day':>8} | "
           f"{'minutes':>8} {'per day':>8}")
-    per_day = 24.0 / span_h if span_h > 0 else 0.0
     for t in CANDIDATES:
         s_hits = sum(1 for x in sell_room if x >= t)
         b_hits = sum(1 for x in buy_room if x >= t)
