@@ -26,27 +26,29 @@ import logging
 import os
 import signal
 import sys
+from typing import Optional
 
 from entropy_arb.config import HEDGE_VENUES, ConfigError, load_config
 from entropy_arb.engine import Engine
 
 
-def setup_logging(level: str, log_file: str = None,
-                  extra_handler: logging.Handler = None) -> None:
+def setup_logging(level: str, log_file: Optional[str] = None,
+                  extra_handler: Optional[logging.Handler] = None) -> None:
     root = logging.getLogger()
     root.setLevel(getattr(logging, level, logging.INFO))
     fmt = logging.Formatter(
         "%(asctime)s.%(msecs)03d %(levelname)-7s %(name)s: %(message)s",
         datefmt="%H:%M:%S")
+    handler: logging.Handler
     if log_file:
         d = os.path.dirname(log_file)
         if d:
             os.makedirs(d, exist_ok=True)
-        h = logging.FileHandler(log_file)
+        handler = logging.FileHandler(log_file)
     else:
-        h = logging.StreamHandler()
-    h.setFormatter(fmt)
-    root.addHandler(h)
+        handler = logging.StreamHandler()
+    handler.setFormatter(fmt)
+    root.addHandler(handler)
     if extra_handler is not None:
         root.addHandler(extra_handler)
     logging.getLogger("websockets").setLevel(logging.WARNING)
