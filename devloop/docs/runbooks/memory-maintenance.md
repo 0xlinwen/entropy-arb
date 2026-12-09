@@ -72,11 +72,11 @@ devloop/bin/devctl memory consolidate [--runner '<命令>'] [--if-due]       # �
 
 ## 踩坑核对（每晚，仓库内）
 
-原件是 `devloop/docs/runbooks/pitfall-sweep-schedule.json`（`schedule_create` 的参数）。和整理者模板同格式，但不设 `gate`：整理者的 `devctl memory due` 不满 5 个已关闭任务就不跑，踩坑核对要每天看一遍全部生效条目，不能挂在整理时机上。
+原件是 `devloop/docs/runbooks/pitfall-sweep-schedule.json`（`schedule_create` 的参数）。gate 是 `devloop/bin/devctl pitfall due repo`：有没核对过、或上次核对满 7 天的条目才跑，否则安静运行（不建可见任务、不进已完成；所有者 2026-12-09）。不挂整理者的 `devctl memory due`：那个按已关闭任务数，和踩坑要不要复核无关。
 
-- 触发：`47 3 * * *`（+08:00），每天都跑；只核对 where 为 repo 的条目（没写 where 的算 repo），范围只有 `devloop/knowledge/PITFALLS.md`。
+- 触发：`47 3 * * *`（+08:00）每天先检查，有到点的条目才开；只核对 where 为 repo 的条目（没写 where 的算 repo），范围只有 `devloop/knowledge/PITFALLS.md`。
 - 计划：见 JSON（`--root "$PWD/devloop"` 指本 worktree，`lean done` 不加）；核过的条目 `pitfall update <编号> --checked <当天>`；`lean done` 说明写已 retire / 拿不准 / 仍成立三张表。
-- 仓库外（mac/server/devhub）：原件是 `devloop/docs/runbooks/pitfall-sweep-external-schedule.json`，每周日 `17 4 * * 0`（+08:00）核对 checked 早于 7 天前的条目；只读，ssh 每台只连一次、命令合并串行、相邻两台间隔 ≥25 秒、不读凭据，devhub 用 `gh api` 只读，核过写 checked。
+- 仓库外（mac/server/devhub）：原件是 `devloop/docs/runbooks/pitfall-sweep-external-schedule.json`，每周日 `17 4 * * 0`（+08:00），gate `devloop/bin/devctl pitfall due external`（没有没核过或满 7 天的就安静结束），核对 checked 早于 7 天前的条目；只读，ssh 每台只连一次、命令合并串行、相邻两台间隔 ≥25 秒、不读凭据，devhub 用 `gh api` 只读，核过写 checked。
 - 建 / 改模板：命令同上一节，把 `--file` 换成新 JSON 的路径；建好后取消旧的定时任务。
 
 ## 版本与回滚

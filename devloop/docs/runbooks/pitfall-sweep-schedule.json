@@ -3,6 +3,7 @@
   "title": "踩坑核对",
   "cron": "47 3 * * *",
   "tz": "+08:00",
+  "gate": "devloop/bin/devctl pitfall due repo",
   "summary": "每晚核对 where 为 repo 的生效踩坑：逐条看现象是否还成立、是否已有检查兜住；有证据才 retire，拿不准的不动。只经 devctl 改 PITFALLS.md；mac/server/devhub 的条目由每周仓库外模板核对。",
   "plan": [
     "做法：各步按轮合并，不要一条一轮：第 1 轮一个脚本读齐——where 为 repo 的全部生效条目（devloop/bin/devctl pitfall list --where repo 一次给全部）、这些编号的全文（devloop/bin/devctl pitfall show 一次给多个编号）、每条对应的代码、测试、门禁；第 2 轮一次改完所有要 retire 的条目；第 3 轮一次跑测试；第 4 轮 lean done。所有 devctl 命令加 --root \"$PWD/devloop\" 指本 worktree（P-105）；lean done 不加 --root，它写桥收尾读的主仓库 state/artifacts/。没证据的不改。where 含 mac/server/devhub 的条目不在这里碰，由每周仓库外模板核对。",

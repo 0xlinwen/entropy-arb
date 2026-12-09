@@ -3,6 +3,7 @@
   "title": "踩坑核对（仓库外，每周）",
   "cron": "17 4 * * 0",
   "tz": "+08:00",
+  "gate": "devloop/bin/devctl pitfall due external",
   "summary": "每周核对 where 含 mac/server/devhub 且 checked 早于 7 天前的生效踩坑：只读核对本机、服务器和 devhub 上的副本，核过写 checked，拿不准的不动。",
   "plan": [
     "做法：各步按轮合并，不要一条一轮：第 1 轮一个脚本读齐——候选编号（devloop/bin/devctl pitfall list --where mac,server,devhub 一次给全部，挑 checked 早于 7 天前或没写 checked 的）、这些编号的全文（devloop/bin/devctl pitfall show 一次给多个编号）、每台机器上要跑的那一条合并命令；第 2 轮一次跑完各机器的核对；第 3 轮一次写回 checked；第 4 轮 lean done。所有 devctl 命令加 --root \"$PWD/devloop\" 指本 worktree（P-105）；lean done 不加 --root，它写桥收尾读的主仓库 state/artifacts/。",
