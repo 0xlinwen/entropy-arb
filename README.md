@@ -127,7 +127,9 @@ logs (nohup/systemd — off-terminal runs fall back automatically), or set
 ## Data collection & analysis
 
 The recorder runs automatically in every mode (`recorder.enabled: true`).
-Once per second it samples both live books; once per minute it writes a row:
+Once per second it samples both live books; once per minute it writes a row.
+With `recorder.rotate: daily` it instead writes `logs/minutes-YYYYMMDD.csv`
+(UTC day), switching files at UTC midnight; `none` (default) keeps one file.
 
 | column | meaning |
 |---|---|
@@ -165,7 +167,7 @@ errors), credentials in `.env`, and the markets on the command line
 | `inventory.scale_bps` / `floor_frac` | inventory ladder (extra bps past `floor_frac` of the cap) | 10 / 0.5 |
 | `execution.premium_persist_sec` | edge must persist before firing | 0.3 |
 | `execution.*` | slippage bounds, timeouts, reconcile cadence… | see file |
-| `recorder.*` | minute-data recorder | on, `logs/minutes.csv` |
+| `recorder.*` | minute-data recorder (`rotate`: `none`/`daily`) | on, `logs/minutes.csv` |
 | `logging.dashboard` / `logging.file` | Rich dashboard on a tty; log file while it runs | on, `logs/engine.log` |
 
 ## Credentials (`.env`, live only)

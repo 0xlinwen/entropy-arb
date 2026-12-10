@@ -6,6 +6,7 @@ import csv
 import os
 import sys
 import tempfile
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -80,6 +81,63 @@ def test_append_keeps_single_header():
         lines = fh.read().strip().splitlines()
     assert len(lines) == 3             # one header + two rows
     assert lines[0].startswith("minute_ts,")
+
+
+def test_default_rotate_none_writes_plain_path():
+    e_book, h_book = OrderBook(), OrderBook()
+    set_book(e_book, 100.0, 100.02)
+    set_book(h_book, 100.0, 100.02)
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "minutes.csv")
+    rec = MinuteRecorder(path, e_book, h_book, staleness_sec=1e9)
+    rec.sample(1_700_000_000.0)
+    rec.close()
+    assert os.listdir(d) == ["minutes.csv"]
+
+
+def test_daily_rotate_across_utc_midnight():
+    e_book, h_book = OrderBook(), OrderBook()
+    set_book(e_book, 100.0, 100.02)
+    set_book(h_book, 100.0, 100.02)
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "minutes.csv")
+    rec = MinuteRecorder(path, e_book, h_book, staleness_sec=1e9,
+                         rotate="daily")
+    t0 = datetime(2023, 11, 14, 23, 59, 30, tzinfo=timezone.utc).timestamp()
+    rec.sample(t0)             # 23:59 UTC -> 20231114
+    rec.sample(t0 + 30)        # 00:00 UTC -> flushes 20231114
+    rec.sample(t0 + 40)        # 00:00 UTC -> 20231115
+    rec.close()
+    day1 = os.path.join(d, "minutes-20231114.csv")
+    day2 = os.path.join(d, "minutes-20231115.csv")
+    assert not os.path.exists(path)
+    for day, samples in ((day1, 1), (day2, 2)):
+        with open(day, newline="") as fh:
+            got = list(csv.reader(fh))
+        assert got[0] == HEADER
+        assert len(got) == 2
+        assert int(got[1][-1]) == samples
+
+
+def test_daily_rotate_rotates_old_header_per_file():
+    e_book, h_book = OrderBook(), OrderBook()
+    set_book(e_book, 100.0, 100.02)
+    set_book(h_book, 100.0, 100.02)
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "minutes.csv")
+    day = os.path.join(d, "minutes-20231114.csv")
+    with open(day, "w") as fh:
+        fh.write("old,header\n")
+    rec = MinuteRecorder(path, e_book, h_book, staleness_sec=1e9,
+                         rotate="daily")
+    rec.sample(datetime(2023, 11, 14, 23, 59, 30,
+                        tzinfo=timezone.utc).timestamp())
+    rec.close()
+    with open(day + ".old") as fh:
+        assert fh.read() == "old,header\n"
+    with open(day) as fh:
+        lines = fh.read().strip().splitlines()
+    assert len(lines) == 2 and lines[0] == ",".join(HEADER)
 
 
 if __name__ == "__main__":
