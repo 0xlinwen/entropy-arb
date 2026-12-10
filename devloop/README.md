@@ -8,6 +8,7 @@
 桥按设备装在 `~/.devloop`，令牌在 `~/.config/devloop/device.env`，都不在仓库里：
 
 ```bash
+~/.devloop/bin/devloop pair --url https://ws.lin-wen.com   # 面板配对码换两把令牌，写进 device.env
 ~/.devloop/bin/devloop add <仓库目录> --workspace <工作区>
 ```
 
