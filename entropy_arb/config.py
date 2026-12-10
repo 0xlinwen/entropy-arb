@@ -128,6 +128,7 @@ class Config:
     # recorder
     recorder_enabled: bool
     recorder_csv: str
+    recorder_rotate: str
     # logging
     log_level: str
     status_interval_sec: float
@@ -195,6 +196,7 @@ _SCHEMA: Dict[str, Any] = {
     "recorder": {
         "enabled": bool,
         "csv": str,
+        "rotate": str,
     },
     "logging": {
         "level": str,
@@ -269,6 +271,10 @@ def _check_bounds(cfg: Config) -> None:
     if cfg.staleness_sec <= 0:
         raise ConfigError(f"execution.staleness_sec must be > 0, "
                           f"got {cfg.staleness_sec!r}")
+    if cfg.recorder_rotate not in ("none", "daily"):
+        raise ConfigError(
+            f"recorder.rotate must be 'none' or 'daily', "
+            f"got {cfg.recorder_rotate!r}")
     if cfg.min_order_notional > cfg.max_order_notional:
         raise ConfigError(
             f"sizing.min_order_notional_usd ({cfg.min_order_notional!r}) "
@@ -388,6 +394,7 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
         http_keepalive_sec=float(_get(raw, "execution", "http_keepalive_sec", 10.0)),
         recorder_enabled=bool(_get(raw, "recorder", "enabled", True)),
         recorder_csv=_get(raw, "recorder", "csv", "logs/minutes.csv"),
+        recorder_rotate=_get(raw, "recorder", "rotate", "none"),
         log_level=str(_get(raw, "logging", "level", "INFO")).upper(),
         status_interval_sec=float(_get(raw, "logging", "status_interval_sec", 30.0)),
         trades_csv=_get(raw, "logging", "trades_csv", "logs/trades.csv"),

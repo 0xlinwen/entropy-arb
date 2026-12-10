@@ -139,6 +139,14 @@ def test_min_notional_exceeds_max_rejected():
                  "must not exceed max_order_notional_usd")
 
 
+def test_recorder_rotate():
+    assert load(MINIMAL).recorder_rotate == "none"
+    assert load(MINIMAL + "\nrecorder:\n  rotate: daily\n").recorder_rotate \
+        == "daily"
+    expect_error(MINIMAL + "\nrecorder:\n  rotate: hourly\n",
+                 "recorder.rotate")
+
+
 def test_invalid_env_int_rejected():
     os.environ["LIGHTER_ACCOUNT_INDEX"] = "abc"
     try:

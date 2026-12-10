@@ -91,6 +91,11 @@ execution:
 recorder:
   enabled: true
   csv: logs/minutes.csv
+  # none = append every minute to 'csv'; daily = one file per UTC date,
+  # written as <csv stem>-YYYYMMDD<csv ext> (e.g. logs/minutes-20240131.csv).
+  # 按天分文件：none 全部追加到 csv；daily 按分钟的 UTC 日期写成
+  # <文件名>-YYYYMMDD.csv，跨天自动换文件。
+  rotate: none
 
 # ==================== LOGGING & DASHBOARD / 日志与仪表盘 ====================
 # On a terminal the bot shows a live Rich dashboard (books, signal, positions,

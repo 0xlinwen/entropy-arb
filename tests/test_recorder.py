@@ -82,6 +82,44 @@ def test_append_keeps_single_header():
     assert lines[0].startswith("minute_ts,")
 
 
+def test_rotate_none_keeps_single_path():
+    e_book, h_book = OrderBook(), OrderBook()
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "minutes.csv")
+    set_book(e_book, 100.0, 100.02)
+    set_book(h_book, 100.0, 100.02)
+    rec = MinuteRecorder(path, e_book, h_book, staleness_sec=1e9,
+                         rotate="none")
+    rec.sample(1_700_006_370.0)
+    rec.sample(1_700_006_430.0)
+    rec.close()
+    assert os.listdir(d) == ["minutes.csv"]
+    with open(path) as fh:
+        assert len(fh.read().strip().splitlines()) == 3
+
+
+def test_daily_rotation_splits_at_utc_midnight():
+    e_book, h_book = OrderBook(), OrderBook()
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "minutes.csv")
+    set_book(e_book, 100.0, 100.02)
+    set_book(h_book, 100.0, 100.02)
+    rec = MinuteRecorder(path, e_book, h_book, staleness_sec=1e9,
+                         rotate="daily")
+    rec.sample(1_700_006_370.0)      # 2023-11-14 23:59:30 UTC
+    rec.sample(1_700_006_430.0)      # 2023-11-15 00:00:30 UTC
+    rec.close()
+    assert sorted(os.listdir(d)) == ["minutes-20231114.csv",
+                                     "minutes-20231115.csv"]
+    for name, minute in (("minutes-20231114.csv", "23:59"),
+                         ("minutes-20231115.csv", "00:00")):
+        with open(os.path.join(d, name), newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        assert [*rows[0]] == HEADER
+        assert len(rows) == 1
+        assert rows[0]["time_utc"].endswith(minute + ":00Z")
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):
