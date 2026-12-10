@@ -105,6 +105,15 @@
       ]
     },
     {
+      "id": "replay",
+      "name": "离线回放",
+      "layer": "本机进程",
+      "summary": "按引擎同口径回放分钟数据，算触发次数与理论净收益",
+      "paths": [
+        "tools/replay.py"
+      ]
+    },
+    {
       "id": "tests",
       "name": "测试",
       "layer": "本机进程",
@@ -200,6 +209,26 @@
       "from": "owner",
       "to": "analyze",
       "label": "运行分析"
+    },
+    {
+      "from": "recorder",
+      "to": "replay",
+      "label": "logs/minutes.csv"
+    },
+    {
+      "from": "owner",
+      "to": "replay",
+      "label": "运行回放"
+    },
+    {
+      "from": "replay",
+      "to": "book",
+      "label": "门槛与库存加价"
+    },
+    {
+      "from": "replay",
+      "to": "config",
+      "label": "读阈值、费率与仓位上限"
     },
     {
       "from": "tests",

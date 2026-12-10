@@ -7,7 +7,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from entropy_arb.book import OrderBook, plan_arb  # noqa: E402
+from entropy_arb.book import (OrderBook, hurdle_bps,  # noqa: E402
+                              inventory_ramp_bps, plan_arb)
 
 
 def make_book(bids, asks):
@@ -23,6 +24,26 @@ def common(**over):
               min_notional=0.0, size_step=1e-4)
     kw.update(over)
     return kw
+
+
+def test_hurdle_bps_directions():
+    # sell entropy: midline + upper; buy entropy: lower - midline
+    assert hurdle_bps(True, 5.0, 4.0, 3.0) == 9.0
+    assert hurdle_bps(False, 5.0, 4.0, 3.0) == -2.0
+    assert hurdle_bps(False, 0.0, 4.0, 3.0) == 3.0
+
+
+def test_inventory_ramp_bps():
+    assert inventory_ramp_bps(900.0, 1000.0, 0.0, 0.5, True) == 0.0
+    assert inventory_ramp_bps(900.0, 1000.0, 10.0, 0.5, False) == 0.0
+    assert inventory_ramp_bps(500.0, 1000.0, 10.0, 0.5, True) == 0.0
+    # halfway from the floor to the cap -> half the scale
+    assert abs(inventory_ramp_bps(750.0, 1000.0, 10.0, 0.5, True) - 5.0) < 1e-9
+    # 100% of the cap -> the full scale; positions above the cap clamp at 1
+    assert abs(inventory_ramp_bps(1000.0, 1000.0, 10.0, 0.5, True) - 10.0) < 1e-9
+    assert abs(inventory_ramp_bps(2000.0, 1000.0, 10.0, 0.5, True) - 10.0) < 1e-9
+    # floor_frac is clamped to [0, 0.99]
+    assert abs(inventory_ramp_bps(1000.0, 1000.0, 10.0, 5.0, True) - 10.0) < 1e-9
 
 
 def test_no_edge_below_threshold():

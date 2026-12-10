@@ -24,7 +24,8 @@ from typing import Any, Dict, List, Optional, Union, cast
 
 import aiohttp
 
-from .book import ArbPlan, floor_step, plan_arb
+from .book import (ArbPlan, floor_step, hurdle_bps, inventory_ramp_bps,
+                   plan_arb)
 from .config import Config
 from .recorder import MinuteRecorder
 from .venue_hl import HLVenue
@@ -238,7 +239,7 @@ class Engine:
         scale = self.cfg.inventory_scale_bps
         if scale <= 0:
             return 0.0
-        floor = min(max(self.cfg.inventory_floor_frac, 0.0), 0.99)
+        floor = self.cfg.inventory_floor_frac
 
         def ramp(v, adding: bool) -> float:
             if not adding:
@@ -246,10 +247,8 @@ class Engine:
             ref = v.book.mid()
             if ref is None:
                 return 0.0
-            u = min(abs(v.position) * ref / v.cap_usd, 1.0)
-            if u <= floor:
-                return 0.0
-            return scale * (u - floor) / (1.0 - floor)
+            return inventory_ramp_bps(abs(v.position) * ref, v.cap_usd,
+                                      scale, floor, adding)
 
         return max(ramp(buy, buy.position >= 0), ramp(sell, sell.position <= 0))
 
@@ -258,11 +257,9 @@ class Engine:
 
         selling entropy: executable premium must clear midline + upper;
         buying entropy: the reverse premium must clear lower - midline."""
-        if sell.key == "entropy":
-            base = self.cfg.midline_bps + self.cfg.upper_bps
-        else:
-            base = self.cfg.lower_bps - self.cfg.midline_bps
-        return base + self._inv_add_bps(buy, sell)
+        return (hurdle_bps(sell.key == "entropy", self.cfg.midline_bps,
+                           self.cfg.upper_bps, self.cfg.lower_bps)
+                + self._inv_add_bps(buy, sell))
 
     def _headroom(self, buy, sell, ref_px: float) -> float:
         hb = buy.cap_usd - buy.position * ref_px
