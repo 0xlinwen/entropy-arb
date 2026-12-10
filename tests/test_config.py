@@ -45,7 +45,19 @@ def test_example_config_loads():
     assert cfg.hedge.lighter_profile.chain_id == 466324
     assert cfg.entropy.symbol == "SNDK" and cfg.hedge.symbol == "SNDK"
     assert cfg.recorder_enabled and cfg.recorder_csv
+    assert cfg.recorder_rotate == "none"
     assert cfg.dashboard and cfg.log_file
+
+
+def test_recorder_rotate_default_and_daily():
+    assert load(MINIMAL).recorder_rotate == "none"
+    cfg = load(MINIMAL + "\nrecorder:\n  rotate: daily\n")
+    assert cfg.recorder_rotate == "daily"
+
+
+def test_recorder_rotate_invalid_rejected():
+    expect_error(MINIMAL + "\nrecorder:\n  rotate: hourly\n",
+                 "recorder.rotate must be 'none' or 'daily'")
 
 
 def test_minimal_defaults():

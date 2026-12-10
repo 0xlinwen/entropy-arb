@@ -100,8 +100,10 @@ class _MinuteAgg:
 
 class MinuteRecorder:
     def __init__(self, path: str, entropy_book: OrderBook, hedge_book: OrderBook,
-                 staleness_sec: float, interval_sec: float = 1.0) -> None:
+                 staleness_sec: float, interval_sec: float = 1.0,
+                 rotate: str = "none") -> None:
         self.path = path
+        self.rotate = rotate
         self.entropy_book = entropy_book
         self.hedge_book = hedge_book
         self.staleness_sec = staleness_sec
@@ -110,35 +112,50 @@ class MinuteRecorder:
         self._agg: Optional[_MinuteAgg] = None
         self._fh: Optional[TextIO] = None
         self._writer: Optional[Any] = None
+        self._current_path: Optional[str] = None
 
-    def _open(self) -> Tuple[TextIO, Any]:
-        d = os.path.dirname(self.path)
+    def _path_for(self, minute: int) -> str:
+        if self.rotate != "daily":
+            return self.path
+        day = datetime.fromtimestamp(minute * 60, tz=timezone.utc) \
+            .strftime("%Y%m%d")
+        stem, ext = os.path.splitext(self.path)
+        return f"{stem}-{day}{ext}"
+
+    def _open(self, path: Optional[str] = None) -> Tuple[TextIO, Any]:
+        path = self.path if path is None else path
+        d = os.path.dirname(path)
         if d:
             os.makedirs(d, exist_ok=True)
-        if os.path.exists(self.path) and os.path.getsize(self.path) > 0:
+        if os.path.exists(path) and os.path.getsize(path) > 0:
             # never append rows under a different schema's header
-            with open(self.path) as fh0:
+            with open(path) as fh0:
                 if fh0.readline().strip() != ",".join(HEADER):
                     log.warning("%s has an old header — rotated to %s.old",
-                                self.path, self.path)
-                    os.replace(self.path, self.path + ".old")
-        new = not os.path.exists(self.path) or os.path.getsize(self.path) == 0
-        fh = open(self.path, "a", newline="")
+                                path, path)
+                    os.replace(path, path + ".old")
+        new = not os.path.exists(path) or os.path.getsize(path) == 0
+        fh = open(path, "a", newline="")
         writer = csv.writer(fh)
         self._fh, self._writer = fh, writer
+        self._current_path = path
         if new:
             writer.writerow(HEADER)
             fh.flush()
-        log.info("recording 1-minute orderbook data -> %s", self.path)
+        log.info("recording 1-minute orderbook data -> %s", path)
         return fh, writer
 
     def _flush_agg(self) -> None:
         if self._agg is None or self._agg.n == 0:
             self._agg = None
             return
+        target = self._path_for(self._agg.minute)
+        if self._fh is not None and target != self._current_path:
+            self._fh.close()
+            self._fh = self._writer = None
         fh, writer = self._fh, self._writer
         if fh is None or writer is None:
-            fh, writer = self._open()
+            fh, writer = self._open(target)
         writer.writerow(self._agg.row())
         fh.flush()
         self.rows_written += 1
@@ -168,6 +185,7 @@ class MinuteRecorder:
         if self._fh is not None:
             self._fh.close()
             self._fh = self._writer = None
+            self._current_path = None
 
     async def run(self, stop: asyncio.Event) -> None:
         try:

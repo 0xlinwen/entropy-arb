@@ -117,7 +117,8 @@ python3 main.py --symbol SNDK --hedge lighter-rh
 ## 数据采集与分析
 
 采集器在所有模式下自动运行（`recorder.enabled: true`）：每秒采样一次两边
-的真实盘口，每分钟写一行：
+的真实盘口，每分钟写一行。设置 `recorder.rotate: daily` 时改按 UTC 日期写入
+`logs/minutes-YYYYMMDD.csv`，跨 UTC 午夜自动换文件；`none`（默认）单文件。
 
 | 列 | 含义 |
 |---|---|
@@ -152,7 +153,7 @@ python3 main.py --symbol SNDK --hedge lighter-rh
 | `inventory.scale_bps` / `floor_frac` | 库存阶梯（仓位超过上限的 `floor_frac` 后额外加价） | 10 / 0.5 |
 | `execution.premium_persist_sec` | 信号需持续多久才触发 | 0.3 |
 | `execution.*` | 滑点保护、超时、对账周期等 | 见配置文件 |
-| `recorder.*` | 分钟数据采集器 | 开启，`logs/minutes.csv` |
+| `recorder.*` | 分钟数据采集器（`rotate`：`none`/`daily`） | 开启，`logs/minutes.csv` |
 | `logging.dashboard` / `logging.file` | 终端仪表盘；开启时日志写入文件 | 开启，`logs/engine.log` |
 
 ## 密钥配置（`.env`，仅实盘需要）
