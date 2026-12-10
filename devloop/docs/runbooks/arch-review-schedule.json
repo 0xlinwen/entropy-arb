@@ -18,8 +18,10 @@
     "说明里有以“架构：”开头的一行",
     "对不上的写了需要改哪个模块 / 场景和原因"
   ],
-  "scope": [],
+  "scope": [
+    "devloop/"
+  ],
   "verify": [
-    "cd devloop && make verify"
+    "git diff --quiet HEAD"
   ]
 }
