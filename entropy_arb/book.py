@@ -83,6 +83,32 @@ def floor_step(x: float, step: float) -> float:
     return round(math.floor(x / step + 1e-9) * step, 12)
 
 
+def hurdle_bps(sell_entropy: bool, midline: float, upper: float,
+               lower: float) -> float:
+    """Signal hurdle in bps (on top of fees) for one direction.
+
+    Selling entropy demands midline + upper; buying entropy demands the
+    reverse premium lower - midline."""
+    if sell_entropy:
+        return midline + upper
+    return lower - midline
+
+
+def inventory_ramp_bps(position_usd_abs: float, cap_usd: float,
+                       scale_bps: float, floor_frac: float,
+                       adding: bool) -> float:
+    """Inventory ladder: extra bps required once a venue's position passes
+    floor_frac of its cap in the adding direction, ramping linearly to
+    scale_bps at 100% of the cap."""
+    if not adding or scale_bps <= 0:
+        return 0.0
+    floor = min(max(floor_frac, 0.0), 0.99)
+    u = min(position_usd_abs / cap_usd, 1.0)
+    if u <= floor:
+        return 0.0
+    return scale_bps * (u - floor) / (1.0 - floor)
+
+
 def crossable_base(asks: List[Level], bids: List[Level], threshold: float,
                    buy_fee: float = 0.0, sell_fee: float = 0.0) -> Tuple[float, float]:
     """Walk both books level by level and return (base qty, buy notional) that

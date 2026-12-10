@@ -199,6 +199,7 @@ entropy_arb/engine.py    双交易所策略主循环
 entropy_arb/dashboard.py Rich 终端仪表盘
 entropy_arb/recorder.py  分钟级盘口数据采集
 tools/analyze.py         minutes.csv -> 阈值建议
+tools/replay.py         minutes.csv + config.yaml -> 按引擎同口径回放
 tests/                   python3 -m pytest tests/
 ```
 

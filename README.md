@@ -216,6 +216,7 @@ entropy_arb/engine.py    the two-venue strategy loop
 entropy_arb/dashboard.py Rich terminal dashboard
 entropy_arb/recorder.py  1-minute orderbook bars
 tools/analyze.py         minutes.csv -> suggested thresholds
+tools/replay.py          minutes.csv + config.yaml -> engine-consistent replay
 tests/                   python3 -m pytest tests/
 ```
 
