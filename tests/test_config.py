@@ -3,6 +3,7 @@
 Run:  python3 -m pytest tests/  (or  python3 tests/test_config.py)
 """
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -30,9 +31,10 @@ thresholds:
 """
 
 
-def load(yaml_text: str, symbol="SNDK", hedge="lighter-rh"):
+def load(yaml_text: str, symbol="SNDK", hedge="lighter-rh",
+         overrides=None):
     return load_config(write_tmp(yaml_text), NO_ENV,
-                       symbol=symbol, hedge_venue=hedge)
+                       symbol=symbol, hedge_venue=hedge, overrides=overrides)
 
 
 def test_example_config_loads():
@@ -149,6 +151,78 @@ def test_min_notional_exceeds_max_rejected():
                  "  max_order_notional_usd: 10\n"
                  "  min_order_notional_usd: 100\n",
                  "must not exceed max_order_notional_usd")
+
+
+def test_set_overrides_by_schema_type():
+    cfg = load(MINIMAL, overrides=[
+        "thresholds.midline_bps=6",
+        "thresholds.upper_bps=7.5",
+        "entropy.taker_fee_bps=2",
+        "entropy.max_orders_per_min=60",
+        "recorder.enabled=false",
+        "recorder.rotate=daily",
+        "logging.level=debug",
+    ])
+    assert cfg.midline_bps == 6.0 and cfg.upper_bps == 7.5
+    assert cfg.entropy.fee_bps == 2.0
+    assert cfg.entropy.orders_per_min == 60
+    assert cfg.recorder_enabled is False
+    assert cfg.recorder_rotate == "daily"
+    assert cfg.log_level == "DEBUG"
+
+
+def test_set_multiple_stacked_last_wins():
+    cfg = load(MINIMAL, overrides=["thresholds.upper_bps=7",
+                                   "thresholds.upper_bps=9"])
+    assert cfg.upper_bps == 9.0
+
+
+def test_set_unknown_key_rejected():
+    for item in ("thresholdz.upper_bps=8", "thresholds.upper_bpz=8"):
+        expect_error(MINIMAL, item, overrides=[item])
+
+
+def test_set_type_errors_rejected():
+    for item in ("thresholds.upper_bps=abc",
+                 "thresholds.upper_bps=nan",
+                 "execution.max_consecutive_errors=1.5",
+                 "recorder.enabled=yes"):
+        expect_error(MINIMAL, item, overrides=[item])
+
+
+def test_set_format_errors_rejected():
+    for item in ("thresholds.upper_bps", "thresholds=8", "a.b.c=8", "=8"):
+        expect_error(MINIMAL, item, overrides=[item])
+
+
+def test_set_override_bounds_rejected():
+    expect_error(MINIMAL, "must be > 0",
+                 overrides=["thresholds.upper_bps=0"])
+    expect_error(MINIMAL, "entropy.max_position_usd must be > 0",
+                 overrides=["entropy.max_position_usd=0"])
+
+
+def test_main_set_flag_parses_repeatedly():
+    from main import build_parser
+    args = build_parser().parse_args(
+        ["--symbol", "SNDK", "--hedge", "lighter-rh",
+         "--set", "thresholds.upper_bps=8",
+         "--set", "recorder.enabled=false"])
+    assert args.overrides == ["thresholds.upper_bps=8",
+                              "recorder.enabled=false"]
+
+
+def test_main_set_reaches_config_load():
+    # an out-of-range override must fail in config loading (exit 2), before
+    # any engine or venue is started
+    proc = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "main.py"), "--record-only",
+         "--symbol", "SNDK", "--hedge", "lighter-rh",
+         "--config", write_tmp(MINIMAL), "--env-file", NO_ENV,
+         "--set", "thresholds.upper_bps=0"],
+        capture_output=True, text=True, cwd=ROOT)
+    assert proc.returncode == 2, proc.stderr
+    assert "must be > 0" in proc.stderr
 
 
 def test_invalid_env_int_rejected():

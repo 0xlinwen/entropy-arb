@@ -151,7 +151,10 @@ recent data; premiums drift, so re-run it regularly and update
 
 Strategy lives in `config.yaml` (validated — unknown keys are startup
 errors), credentials in `.env`, and the markets on the command line
-(`--symbol`, `--hedge`). Full commented reference:
+(`--symbol`, `--hedge`). Any value can be overridden for one run with the
+repeatable `--set section.key=value`, parsed by the schema type (e.g.
+`--set thresholds.upper_bps=8 --set recorder.enabled=false`); unknown keys,
+malformed items and out-of-range values still fail at startup. Full commented reference:
 [config.example.yaml](config.example.yaml). The essentials:
 
 | key | meaning | default |

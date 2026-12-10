@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Sequence
 
 import yaml
 from dotenv import load_dotenv
@@ -239,6 +239,59 @@ def _validate(node: Any, schema: Dict[str, Any], path: str = "") -> None:
                 raise ConfigError(f"'{here}' must be a string, got {val!r}")
 
 
+def _override_value(key: str, text: str, want: Any, item: str) -> Any:
+    where = f"invalid --set '{item}'"
+    if want is float:
+        try:
+            val = float(text)
+        except ValueError:
+            raise ConfigError(f"{where}: '{key}' must be a number, "
+                              f"got {text!r}") from None
+        if not math.isfinite(val):
+            raise ConfigError(f"{where}: '{key}' must be a finite number, "
+                              f"got {text!r}")
+        return val
+    if want is int:
+        try:
+            return int(text)
+        except ValueError:
+            raise ConfigError(f"{where}: '{key}' must be an integer, "
+                              f"got {text!r}") from None
+    if want is bool:
+        if text not in ("true", "false"):
+            raise ConfigError(f"{where}: '{key}' must be true/false, "
+                              f"got {text!r}")
+        return text == "true"
+    return text  # str
+
+
+def apply_overrides(raw: Dict[str, Any], overrides: Sequence[str]) -> None:
+    """Apply --set section.key=value items onto raw, typed by _SCHEMA."""
+    for item in overrides:
+        key, sep, text = item.partition("=")
+        if not sep:
+            raise ConfigError(f"invalid --set '{item}': expected "
+                              f"section.key=value / --set 格式必须是 "
+                              f"section.key=value")
+        parts = key.split(".")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            raise ConfigError(f"invalid --set '{item}': key must be exactly "
+                              f"section.key / --set 的键必须是两段 节.键")
+        section, name = parts
+        schema = _SCHEMA.get(section)
+        if not isinstance(schema, dict) or name not in schema:
+            raise ConfigError(f"invalid --set '{item}': unknown config key "
+                              f"'{key}'")
+        val = _override_value(key, text, schema[name], item)
+        node = raw.get(section)
+        if node is None:
+            node = raw[section] = {}
+        elif not isinstance(node, dict):
+            raise ConfigError(f"invalid --set '{item}': '{section}' in the "
+                              f"config file must be a mapping")
+        node[name] = val
+
+
 def _get(d: dict, section: str, key: str, default):
     return (d.get(section) or {}).get(key, default)
 
@@ -281,7 +334,8 @@ def _check_bounds(cfg: Config) -> None:
 # -------------------------------------------------------------------- loading
 
 def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
-                symbol: str, hedge_venue: str) -> Config:
+                symbol: str, hedge_venue: str,
+                overrides: Optional[Sequence[str]] = None) -> Config:
     load_dotenv(env_file)
     try:
         with open(config_file) as fh:
@@ -291,6 +345,8 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
             f"config file '{config_file}' not found — copy config.example.yaml "
             f"to config.yaml and edit it / 未找到配置文件，请先复制 "
             f"config.example.yaml 为 config.yaml 并修改") from None
+    if isinstance(raw, dict):
+        apply_overrides(raw, overrides or [])
     _validate(raw, _SCHEMA)
 
     symbol = (symbol or "").strip()

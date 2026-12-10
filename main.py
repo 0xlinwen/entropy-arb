@@ -77,7 +77,7 @@ async def amain(cfg, record_only: bool, use_dashboard: bool, force_tty: bool,
             dash_task.cancel()
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Two-venue LIVE arbitrage: Entropy vs Lighter mainnet / "
                     "Lighter Robinhood / trade.xyz. Without --record-only, "
@@ -103,11 +103,21 @@ def main() -> None:
                       help="force the Rich dashboard even without a tty")
     disp.add_argument("--no-dashboard", action="store_true",
                       help="plain console logs instead of the dashboard")
-    args = p.parse_args()
+    p.add_argument("--set", dest="overrides", action="append", default=[],
+                   metavar="SECTION.KEY=VALUE",
+                   help="override a config.yaml value for this run, repeatable "
+                        "(e.g. --set thresholds.upper_bps=8) / 覆盖配置项，"
+                        "按 schema 类型解析，可重复使用")
+    return p
+
+
+def main() -> None:
+    args = build_parser().parse_args()
 
     try:
         cfg = load_config(args.config, args.env_file,
-                          symbol=args.symbol, hedge_venue=args.hedge)
+                          symbol=args.symbol, hedge_venue=args.hedge,
+                          overrides=args.overrides)
     except ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         sys.exit(2)
