@@ -93,7 +93,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 
 `dispatch_task` 的写法规则：
 
-- `plan` 直接写“已查过：在 `文件 函数`，改这里”；`verify` 只写一条（本框架仓库 `cd devloop && make verify`，装进项目写项目自己那条、只维护记忆写 `devloop/bin/devctl check`；要 macOS 能跑），全量由派发方合并前跑。
+- `plan` 直接写“已查过：在 `文件` `函数`（行号），它现在做……，改这里”（行号写第 N 行 / L N / 文件:N 任一）；不熟、没深读的区域写“未查：在 `目录或文件` 里找什么”，至少带一个仓库路径或目录，例：`未查：在 devloop/lib/devbridge/ 里找收尾写进度的地方`。熟悉的写已查过、不熟的写未查，两者有其一即可；不为填已查过去深读。`verify` 只写一条（本框架仓库 `cd devloop && make verify`，装进项目写项目自己那条、只维护记忆写 `devloop/bin/devctl check`；要 macOS 能跑），全量由派发方合并前跑。
 - 只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`；不要写“只写 devloop/state/artifacts/<号>/summary.md”（执行者 worktree 里没有这个目录，summary 由 `lean done` 写到主仓库）。
 - `plan` / `summary` / `acceptance` / `title` 里点名的文件不在 `scope` 直接拒（测试、文档按 `auto_scope` 算；命令、免审、配置令牌任务不查文件），字段超 devhub 上限也直接拒并报字数（上限见 `docs/runbooks/closeout-gates.md`）；和跑着的任务范围重叠时结果带 warning，只提示、照常派出。
 - 改代码的任务 `scope` 要带 `devloop/architecture.json`：改了场景引用的函数名、文件搬家或删文件，`test_arch` 的 `test_architecture_up_to_date` 会挂。
