@@ -137,7 +137,10 @@ python3 main.py --symbol SNDK --hedge lighter-rh
 ## 配置说明
 
 策略在 `config.yaml`（严格校验——未知键名直接报错），密钥在 `.env`。
-交易市场由命令行指定（`--symbol`、`--hedge`）。完整的双语注释参考：
+交易市场由命令行指定（`--symbol`、`--hedge`）。任何配置项都可以用可重复的
+`--set section.key=value` 在本次运行中覆盖，按 schema 原类型解析（如
+`--set thresholds.upper_bps=8 --set recorder.enabled=false`）；未知键、
+格式错误和越界值照样在启动时报错。完整的双语注释参考：
 [config.example.yaml](config.example.yaml)。核心项：
 
 | 键 | 含义 | 默认值 |
