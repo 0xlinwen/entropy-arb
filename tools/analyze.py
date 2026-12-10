@@ -14,11 +14,13 @@ and prints:
 Usage:
     python3 tools/analyze.py                    # logs/minutes.csv
     python3 tools/analyze.py --csv path.csv --hours 24 --min-samples 10
+    python3 tools/analyze.py --json             # machine-readable result
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import math
 import sys
 import time
@@ -55,9 +57,66 @@ def load_rows(path: str, hours: float, min_samples: int) -> list:
                     "sell_max": float(r["sell_edge_max_bps"]),
                     "buy_max": float(r["buy_edge_max_bps"]),
                 })
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
                 continue
     return rows
+
+
+def analyze(rows: list, fees_bps: float) -> dict:
+    """Compute the premium distribution, band firings and suggested thresholds.
+
+    Pure: no I/O, no printing. Returns a dict with minutes / span_h /
+    mean / std / median / p5 / p25 / p75 / p95 / midline / per_day / bands /
+    suggested.
+    """
+    span_h = (rows[-1]["ts"] - rows[0]["ts"]) / 3600.0 + 1 / 60.0
+    prem = sorted(r["prem"] for r in rows)
+    mean = sum(prem) / len(prem)
+    var = sum((x - mean) ** 2 for x in prem) / len(prem)
+    median = pctl(prem, 50)
+
+    midline = round(median, 1) or 0.0   # normalize -0.0
+    # room beyond the midline that was actually executable each minute, net
+    # of taker fees (config thresholds are net-of-fee: the engine adds fees
+    # on top, and recorded edges are pre-fee)
+    sell_room = sorted((r["sell_max"] - midline - fees_bps for r in rows),
+                       reverse=True)
+    buy_room = sorted((r["buy_max"] + midline - fees_bps for r in rows),
+                      reverse=True)
+    per_day = 24.0 / span_h if span_h > 0 else 0.0
+
+    bands = []
+    for t in CANDIDATES:
+        bands.append({
+            "threshold": t,
+            "sell_minutes": sum(1 for x in sell_room if x >= t),
+            "buy_minutes": sum(1 for x in buy_room if x >= t),
+        })
+
+    # default suggestion: the band that fired in ~10% of minutes (p90 of the
+    # fee-adjusted executable room), floored at 1 bps — tune from the table
+    sug_upper = max(round(pctl(sorted(sell_room), 90) * 2) / 2, 1.0)
+    sug_lower = max(round(pctl(sorted(buy_room), 90) * 2) / 2, 1.0)
+
+    return {
+        "minutes": len(rows),
+        "span_h": span_h,
+        "mean": mean,
+        "std": math.sqrt(var),
+        "median": median,
+        "p5": pctl(prem, 5),
+        "p25": pctl(prem, 25),
+        "p75": pctl(prem, 75),
+        "p95": pctl(prem, 95),
+        "midline": midline,
+        "per_day": per_day,
+        "bands": bands,
+        "suggested": {
+            "midline_bps": midline,
+            "upper_bps": sug_upper,
+            "lower_bps": sug_lower,
+        },
+    }
 
 
 def main() -> None:
@@ -73,6 +132,8 @@ def main() -> None:
                         "pays both legs); recorded edges are pre-fee, so this "
                         "is subtracted before counting firings (default 0.0 — "
                         "pass ~1.0 with a tradexyz hedge)")
+    p.add_argument("--json", action="store_true",
+                   help="print the result as JSON instead of the text report")
     args = p.parse_args()
 
     try:
@@ -89,47 +150,38 @@ def main() -> None:
         if not rows:
             sys.exit(1)
 
-    span_h = (rows[-1]["ts"] - rows[0]["ts"]) / 3600.0 + 1 / 60.0
-    prem = sorted(r["prem"] for r in rows)
-    mean = sum(prem) / len(prem)
-    var = sum((x - mean) ** 2 for x in prem) / len(prem)
-    median = pctl(prem, 50)
+    result = analyze(rows, args.fees_bps)
 
-    print(f"\n=== {args.csv}: {len(rows)} minutes over {span_h:.1f}h ===\n")
+    if args.json:
+        print(json.dumps({"csv": args.csv, "fees_bps": args.fees_bps,
+                          **result}, ensure_ascii=False))
+        return
+
+    fees = args.fees_bps
+    print(f"\n=== {args.csv}: {result['minutes']} minutes over "
+          f"{result['span_h']:.1f}h ===\n")
     print("premium of Entropy over hedge, minute close (bps) / "
           "Entropy 相对对冲腿的溢价:")
-    print(f"  mean {mean:+.2f}   std {math.sqrt(var):.2f}   "
-          f"median {median:+.2f}")
-    print(f"  p5 {pctl(prem, 5):+.2f}   p25 {pctl(prem, 25):+.2f}   "
-          f"p75 {pctl(prem, 75):+.2f}   p95 {pctl(prem, 95):+.2f}")
+    print(f"  mean {result['mean']:+.2f}   std {result['std']:.2f}   "
+          f"median {result['median']:+.2f}")
+    print(f"  p5 {result['p5']:+.2f}   p25 {result['p25']:+.2f}   "
+          f"p75 {result['p75']:+.2f}   p95 {result['p95']:+.2f}")
 
-    midline = round(median, 1) or 0.0   # normalize -0.0
-    # room beyond the midline that was actually executable each minute, net
-    # of taker fees (config thresholds are net-of-fee: the engine adds fees
-    # on top, and recorded edges are pre-fee)
-    fees = args.fees_bps
-    sell_room = sorted((r["sell_max"] - midline - fees for r in rows),
-                       reverse=True)
-    buy_room = sorted((r["buy_max"] + midline - fees for r in rows),
-                      reverse=True)
-
-    print(f"\nwith midline_bps = {midline:+.1f} (median) and {fees:.1f} bps "
-          f"round-trip taker fees, minutes each band would have fired / "
-          f"各档净阈值触发的分钟数:")
+    print(f"\nwith midline_bps = {result['midline']:+.1f} (median) and "
+          f"{fees:.1f} bps round-trip taker fees, minutes each band would "
+          f"have fired / 各档净阈值触发的分钟数:")
     print(f"  {'band bps':>9} | {'SELL entropy':>17} | {'BUY entropy':>17}")
     print(f"  {'':>9} | {'minutes':>8} {'per day':>8} | "
           f"{'minutes':>8} {'per day':>8}")
-    per_day = 24.0 / span_h if span_h > 0 else 0.0
-    for t in CANDIDATES:
-        s_hits = sum(1 for x in sell_room if x >= t)
-        b_hits = sum(1 for x in buy_room if x >= t)
-        print(f"  {t:>9.1f} | {s_hits:>8} {s_hits * per_day:>8.1f} | "
-              f"{b_hits:>8} {b_hits * per_day:>8.1f}")
+    per_day = result["per_day"]
+    for band in result["bands"]:
+        s_hits = band["sell_minutes"]
+        b_hits = band["buy_minutes"]
+        print(f"  {band['threshold']:>9.1f} | {s_hits:>8} "
+              f"{s_hits * per_day:>8.1f} | {b_hits:>8} "
+              f"{b_hits * per_day:>8.1f}")
 
-    # default suggestion: the band that fired in ~10% of minutes (p90 of the
-    # fee-adjusted executable room), floored at 1 bps — tune from the table
-    sug_upper = max(round(pctl(sorted(sell_room), 90) * 2) / 2, 1.0)
-    sug_lower = max(round(pctl(sorted(buy_room), 90) * 2) / 2, 1.0)
+    sug = result["suggested"]
     print(f"""
 suggested starting point (fires ~10% of minutes, already net of the
 {fees:.1f} bps fees passed via --fees-bps; a full round trip nets
@@ -138,9 +190,9 @@ suggested starting point (fires ~10% of minutes, already net of the
 一次完整往返扣费后净赚 >= upper+lower bps）:
 
 thresholds:
-  midline_bps: {midline}
-  upper_bps: {sug_upper}
-  lower_bps: {sug_lower}
+  midline_bps: {sug['midline_bps']}
+  upper_bps: {sug['upper_bps']}
+  lower_bps: {sug['lower_bps']}
 
 Re-run with --hours to focus on recent regimes; premiums drift, so refresh
 these numbers regularly. / 溢价中枢会漂移，请定期重新分析并更新配置。
