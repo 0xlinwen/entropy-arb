@@ -24,7 +24,8 @@ from typing import Any, Dict, List, Optional, Union, cast
 
 import aiohttp
 
-from .book import ArbPlan, floor_step, plan_arb
+from .book import (ArbPlan, effective_threshold_bps, floor_step,
+                   inventory_surcharge_bps, plan_arb)
 from .config import Config
 from .recorder import MinuteRecorder
 from .venue_hl import HLVenue
@@ -231,38 +232,26 @@ class Engine:
     # --------------------------------------------------------------- signals
 
     def _inv_add_bps(self, buy, sell) -> float:
-        """Inventory ladder: a surcharge that grows once a venue's position
-        passes floor_frac of its cap in the direction the trade would add to
-        (buying adds when that venue is >= flat long; selling adds when the
-        venue is <= flat short). Max of the two venues' ramps."""
-        scale = self.cfg.inventory_scale_bps
-        if scale <= 0:
-            return 0.0
-        floor = min(max(self.cfg.inventory_floor_frac, 0.0), 0.99)
+        """Max inventory ladder surcharge of the two legs (book formula)."""
+        cfg = self.cfg
 
         def ramp(v, adding: bool) -> float:
-            if not adding:
-                return 0.0
             ref = v.book.mid()
             if ref is None:
                 return 0.0
-            u = min(abs(v.position) * ref / v.cap_usd, 1.0)
-            if u <= floor:
-                return 0.0
-            return scale * (u - floor) / (1.0 - floor)
+            return inventory_surcharge_bps(
+                v.position * ref, v.cap_usd,
+                scale_bps=cfg.inventory_scale_bps,
+                floor_frac=cfg.inventory_floor_frac, adding=adding)
 
         return max(ramp(buy, buy.position >= 0), ramp(sell, sell.position <= 0))
 
     def _eff_threshold(self, buy, sell) -> float:
-        """Net hurdle (bps, on top of fees) for the direction buy->sell.
-
-        selling entropy: executable premium must clear midline + upper;
-        buying entropy: the reverse premium must clear lower - midline."""
-        if sell.key == "entropy":
-            base = self.cfg.midline_bps + self.cfg.upper_bps
-        else:
-            base = self.cfg.lower_bps - self.cfg.midline_bps
-        return base + self._inv_add_bps(buy, sell)
+        """Net hurdle (bps, on top of fees) for the direction buy->sell."""
+        return effective_threshold_bps(
+            midline_bps=self.cfg.midline_bps, upper_bps=self.cfg.upper_bps,
+            lower_bps=self.cfg.lower_bps, sell_side=sell.key == "entropy",
+            inv_add_bps=self._inv_add_bps(buy, sell))
 
     def _headroom(self, buy, sell, ref_px: float) -> float:
         hb = buy.cap_usd - buy.position * ref_px

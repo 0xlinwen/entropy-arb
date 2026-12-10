@@ -95,6 +95,18 @@ python3 tools/analyze.py
 它会输出溢价分布、各档带宽的历史触发频率，以及可直接粘贴进
 `config.yaml` 的 `thresholds:` 配置块。
 
+**离线回放。** `tools/replay.py` 用引擎同一套入场规则逐分钟回放录制的数据：
+同样的双边吃单费、阈值与库存加价，每分钟最多一笔，单笔受
+`max_order_notional_usd` 限制、两边仓位不超 `max_position_usd`。不联网、不下单：
+
+```bash
+python3 tools/replay.py --symbol SNDK --hedge lighter-rh
+python3 tools/replay.py --symbol SNDK --hedge lighter-rh --json
+```
+
+输出两个方向的笔数、净收益 bps（可成交溢价减双边吃单费）合计与均值、
+期末两边仓位，以及最大仓位占上限比例。
+
 **第三步：实盘** —— 填写 `.env`，安装签名 SDK，仓位上限从刚好满足
 交易所最小名义的水平开始：
 
@@ -199,6 +211,7 @@ entropy_arb/engine.py    双交易所策略主循环
 entropy_arb/dashboard.py Rich 终端仪表盘
 entropy_arb/recorder.py  分钟级盘口数据采集
 tools/analyze.py         minutes.csv -> 阈值建议
+tools/replay.py          minutes.csv -> 离线回放入场规则
 tests/                   python3 -m pytest tests/
 ```
 

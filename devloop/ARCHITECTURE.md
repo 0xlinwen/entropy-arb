@@ -31,6 +31,7 @@
 | `entropy_arb/recorder.py` | 分钟级盘口采集 | book | 策略与下单 |
 | `entropy_arb/dashboard.py` | 终端仪表盘（只读引擎状态） | rich | 下单、改状态 |
 | `tools/analyze.py` | `minutes.csv` → 阈值建议 | 标准库 | 网络、交易所 |
+| `tools/replay.py` | `minutes.csv` → 离线回放入场规则（不下单） | config、book、标准库 | 网络、交易所、engine |
 | `tests/` | pytest 覆盖配置、盘口、采集、引擎、仪表盘 | 被测模块 | 真实交易所与网络 |
 
 ## 不变量（任何任务都不能破坏）

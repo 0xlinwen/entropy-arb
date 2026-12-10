@@ -147,6 +147,20 @@ suggestions translate directly into config values. `--hours 24` restricts to
 recent data; premiums drift, so re-run it regularly and update
 `config.yaml`.
 
+**Offline replay.** `tools/replay.py` runs the recorded minutes through the
+engine's own entry rules — same fees, thresholds and inventory surcharge,
+at most one trade per minute, sized by `max_order_notional_usd` and bounded
+by both `max_position_usd` caps. It sends no orders and touches no network:
+
+```bash
+python3 tools/replay.py --symbol SNDK --hedge lighter-rh
+python3 tools/replay.py --symbol SNDK --hedge lighter-rh --json
+```
+
+It reports trade counts per direction, net bps (executable edge minus both
+taker fees) total and mean, ending positions, and the peak position as a
+share of the caps.
+
 ## Configuration
 
 Strategy lives in `config.yaml` (validated — unknown keys are startup
@@ -216,6 +230,7 @@ entropy_arb/engine.py    the two-venue strategy loop
 entropy_arb/dashboard.py Rich terminal dashboard
 entropy_arb/recorder.py  1-minute orderbook bars
 tools/analyze.py         minutes.csv -> suggested thresholds
+tools/replay.py          minutes.csv -> offline replay of the entry rules
 tests/                   python3 -m pytest tests/
 ```
 

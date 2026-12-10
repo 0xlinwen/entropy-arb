@@ -151,6 +151,39 @@ class ArbPlan:
                 - self.buy_notional * (1.0 + self.buy_fee))
 
 
+def inventory_surcharge_bps(position_usd: float, cap_usd: float, *,
+                            scale_bps: float, floor_frac: float,
+                            adding: bool) -> float:
+    """Inventory ladder surcharge (bps) for one venue.
+
+    A trade that would add to the venue's position (buying while long/flat,
+    selling while short/flat) pays a surcharge that grows linearly from 0 at
+    floor_frac of the cap to scale_bps at the cap. Reducing trades pay 0.
+    """
+    if scale_bps <= 0 or not adding:
+        return 0.0
+    floor = min(max(floor_frac, 0.0), 0.99)
+    u = min(abs(position_usd) / cap_usd, 1.0)
+    if u <= floor:
+        return 0.0
+    return scale_bps * (u - floor) / (1.0 - floor)
+
+
+def effective_threshold_bps(*, midline_bps: float, upper_bps: float,
+                            lower_bps: float, sell_side: bool,
+                            inv_add_bps: float = 0.0) -> float:
+    """Net hurdle (bps, on top of both venues' taker fees) for one direction.
+
+    sell_side=True prices SELL entropy / BUY hedge: midline + upper.
+    sell_side=False prices BUY entropy / SELL hedge: lower - midline.
+    """
+    if sell_side:
+        base = midline_bps + upper_bps
+    else:
+        base = lower_bps - midline_bps
+    return base + inv_add_bps
+
+
 def plan_arb(buy_book: OrderBook, sell_book: OrderBook, *, threshold_bps: float,
              buy_fee_bps: float, sell_fee_bps: float, take_fraction: float,
              cap_notional: float, min_base: float, min_notional: float,

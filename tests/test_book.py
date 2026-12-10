@@ -7,7 +7,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from entropy_arb.book import OrderBook, plan_arb  # noqa: E402
+from entropy_arb.book import (  # noqa: E402
+    OrderBook, effective_threshold_bps, inventory_surcharge_bps, plan_arb)
 
 
 def make_book(bids, asks):
@@ -75,6 +76,37 @@ def test_marginal_slice_respects_threshold():
     plan, reason = plan_arb(buy, sell, **common(threshold_bps=3.0))
     assert reason == "ok"
     assert abs(plan.q_max - 5.0) < 1e-9
+
+
+def test_inventory_surcharge_ramp():
+    # below the floor there is no surcharge
+    assert inventory_surcharge_bps(300.0, 1000.0, scale_bps=10.0,
+                                   floor_frac=0.5, adding=True) == 0.0
+    # linear ramp from the floor to the cap (long or short, both add)
+    assert abs(inventory_surcharge_bps(
+        900.0, 1000.0, scale_bps=10.0, floor_frac=0.5, adding=True) - 8.0) < 1e-9
+    assert abs(inventory_surcharge_bps(
+        -900.0, 1000.0, scale_bps=10.0, floor_frac=0.5, adding=True) - 8.0) < 1e-9
+    # reducing a position never pays the surcharge
+    assert inventory_surcharge_bps(900.0, 1000.0, scale_bps=10.0,
+                                   floor_frac=0.5, adding=False) == 0.0
+    # scale 0 disables the ladder; a position past the cap is clamped
+    assert inventory_surcharge_bps(900.0, 1000.0, scale_bps=0.0,
+                                   floor_frac=0.5, adding=True) == 0.0
+    assert abs(inventory_surcharge_bps(
+        2000.0, 1000.0, scale_bps=10.0, floor_frac=0.0, adding=True) - 10.0) < 1e-9
+
+
+def test_effective_threshold_directions():
+    # SELL entropy: midline + upper; BUY entropy: lower - midline
+    assert effective_threshold_bps(midline_bps=5.0, upper_bps=4.0,
+                                   lower_bps=3.0, sell_side=True) == 9.0
+    assert effective_threshold_bps(midline_bps=5.0, upper_bps=4.0,
+                                   lower_bps=3.0, sell_side=False) == -2.0
+    # the inventory surcharge stacks on top of the band
+    assert effective_threshold_bps(midline_bps=5.0, upper_bps=4.0,
+                                   lower_bps=3.0, sell_side=True,
+                                   inv_add_bps=8.0) == 17.0
 
 
 def test_lighter_diff_maintenance():
