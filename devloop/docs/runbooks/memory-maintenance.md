@@ -86,8 +86,8 @@ devloop/bin/devctl memory consolidate [--runner '<命令>'] [--if-due]       # �
 
 ## 规则日报（每天）
 
-模板是 `devloop/docs/runbooks/rule-report-schedule.json`：`43 9 * * *`（+08:00），gate 是 `devloop/bin/hub rules report --notify`。
-gate 汇总近 24 小时触发次数、近 7 天趋势（连续 3 天触发的建议升级成拦截）、没有检查点的规则和返工原因标签，有内容才发所有者；没有事件直接退出 0，桥安静运行（不建可见任务、不进已完成）。连不上 devhub 退出 1，转成可见运行让所有者看到。建 / 改模板命令同上一节。
+不走 Mac 定时任务：gate 只能跑命令白名单里的命令，`devloop/bin/hub` 有意不在里面（见 `lib/devbridge/cmdtask.py` 的 DEFAULT_ALLOWLIST），放进 gate 每次都会变成可见运行。
+改由云端派发方每天北京 09:43 的待定清单例行会话顺带跑 `devloop/bin/hub rules report --notify`：汇总近 24 小时触发次数、近 7 天趋势（连续 3 天触发的建议升级成拦截）、没有检查点的规则和返工原因标签，有内容才发所有者，没有事件什么都不发；连不上 devhub 退出 1，派发方当轮查。
 
 ## 版本与回滚
 
