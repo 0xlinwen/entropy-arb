@@ -60,7 +60,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 | `pending` | 送审、卡住（`kind`）、久没动静（`why: quiet` 带 minutes，只报）、待回复；不填 `workspace` 列本会话范围。 |
 | `set_scope` | 改本会话范围：`workspaces: ["/acme/a"]`，`["*"]` 恢复全部；不填返回当前范围。 |
 | `list_tasks` / `get_task` | 列表（可按状态筛）/ 详情（状态、进度、审计、送审分支和提交号、门禁）；送审任务另给 `changes`（`files`、`out_of_scope`、`removed_tests`）。 |
-| `dispatch_task` | 派任务：`assignee`、`title`、`plan`、`acceptance`、`scope`、`verify` 必填、自动签名；参数见下。 |
+| `dispatch_task` | 派任务：`title`、`plan`、`acceptance`、`scope`、`verify` 必填、自动签名；`assignee` 不填用项目默认设备；参数见下。 |
 | `run_command` | 命令任务（不起模型）：`assignee`、`title`、`verify` 必填，命令逐条写 `verify`，不写 `plan`；`cmd_timeout` 每条上限（1–3600 秒，签进签名）、`wait` 等结果（0–120 秒）；见下“命令任务”。 |
 | `command_output` | 命令任务的完整输出：`id` 必填；不给 `index` 列各条大小，给了取一段（`offset`/`limit` 字节，默认最后 64KB）；见下“命令任务”。 |
 | `install_secret` | 远程配置令牌：`assignee`、`name` 必填，在任务线程发签名留言（正文即内容）；桥写进执行端 `~/.config/devloop/task-secrets/<名字>`，不建克隆（见设备桥“任务只读令牌”）。 |
@@ -151,6 +151,7 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 
 ## 由谁做（assignee）
 
+- 不填 `assignee` 用项目默认设备（`presence.list` 的 `default_device`）；没有默认设备、或 presence 取不到（还不知道承载）时拒派，要写 `assignee`。
 - 选执行端（如 `dev-1`）：要在 Mac 上跑、改代码多、能并行的活。
 - 选派发方自己（如 `cloud-1`）：执行端不在线、几行小改、或必须用派发方的连接；照常开分支、PR、全量，`audit` 后 `close_task`（不是 `track`）。
 - 改派：`amend_task {id, assignee}`（签 v2）；执行中 / 卡住的回待开始，桥验签后停执行者、取消本地副本，回来重新拉取（本地号 `<号>-rN`）。

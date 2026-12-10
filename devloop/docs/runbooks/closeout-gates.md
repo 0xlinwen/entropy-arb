@@ -118,7 +118,7 @@ git fetch origin && git merge origin/main
 
 ## 仍会拦的
 
-- `close_task` 没有 approved 审计；`dispatch_task` 缺 assignee / title / plan / acceptance / scope / verify（命令任务 `run_command` 只要 title / assignee / verify）；`size: "large"` 没有存在的 `plan_step`
+- `close_task` 没有 approved 审计；`dispatch_task` 缺 title / plan / acceptance / scope / verify（命令任务 `run_command` 只要 title / assignee / verify）；`size: "large"` 没有存在的 `plan_step`
   （规划缺同名 `.svg`、普通任务的 `plan_step` 写错只提醒）。
 - `dispatch_task` / `amend_task` 的字段超 devhub 上限（title 200、summary 500、plan / acceptance / verify 每条 500 且最多 20 条、scope 每条 200）：签名前直接拒，报字段和实测字数。
 - `devctl check` 的错误与警告分级见 `PROTOCOL.md`“恢复”。
