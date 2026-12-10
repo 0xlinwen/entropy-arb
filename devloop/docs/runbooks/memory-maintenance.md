@@ -84,6 +84,10 @@ devloop/bin/devctl memory consolidate [--runner '<命令>'] [--if-due]       # �
 
 原件是 `devloop/docs/runbooks/health-schedule.json`，每天 `17 3 * * *`（+08:00），只读、结论写进说明。gate 是 `devloop/bin/devctl health due`：只用 git 算 ①代码量、②谁在长、③防御写法（阈值同模板），全绿就安静结束（不建可见任务、不进已完成；所有者 2026-12-09），有黄红才开完整体检，进度里带 gate 列的清单。
 
+## 架构对账（每周）
+
+原件是 `devloop/docs/runbooks/arch-review-schedule.json`，每周一 `41 4 * * 1`（+08:00），gate `devloop/bin/devctl arch due`（reviewed 之后第一父链上改到代码目录的合并提交满 10 个、或这些目录新增了文件才开），只读核对、不改文件。
+
 ## 规则日报（每天）
 
 不走 Mac 定时任务：gate 只能跑命令白名单里的命令，`devloop/bin/hub` 有意不在里面（见 `lib/devbridge/cmdtask.py` 的 DEFAULT_ALLOWLIST），放进 gate 每次都会变成可见运行。
