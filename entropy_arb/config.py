@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import yaml
 from dotenv import load_dotenv
@@ -239,6 +239,52 @@ def _validate(node: Any, schema: Dict[str, Any], path: str = "") -> None:
                 raise ConfigError(f"'{here}' must be a string, got {val!r}")
 
 
+def _coerce_override(item: str, want: Any, value: str) -> Any:
+    if want is bool:
+        low = value.strip().lower()
+        if low not in ("true", "false"):
+            raise ConfigError(f"--set '{item}' must be true/false, "
+                              f"got {value!r}")
+        return low == "true"
+    if want is int:
+        try:
+            return int(value)
+        except ValueError:
+            raise ConfigError(f"--set '{item}' must be an integer, "
+                              f"got {value!r}") from None
+    if want is float:
+        try:
+            return float(value)
+        except ValueError:
+            raise ConfigError(f"--set '{item}' must be a number, "
+                              f"got {value!r}") from None
+    return value
+
+
+def _apply_overrides(raw: Any, overrides: List[str]) -> None:
+    # Same schema as the YAML, so a typo in --set fails exactly like a typo
+    # in the file instead of silently doing nothing.
+    if not isinstance(raw, dict):
+        _validate(raw, _SCHEMA)  # raises "'<root>' must be a mapping"
+    for item in overrides:
+        target, sep, value = item.partition("=")
+        section, dot, key = target.partition(".")
+        section, key = section.strip(), key.strip()
+        if not sep or not dot or not section or not key or "." in key:
+            raise ConfigError(f"--set '{item}' must be SECTION.KEY=VALUE, "
+                              f"e.g. thresholds.upper_bps=6")
+        keys = _SCHEMA.get(section)
+        if not isinstance(keys, dict) or key not in keys:
+            raise ConfigError(f"unknown config key '{section}.{key}' "
+                              f"via --set '{item}'")
+        node = raw.get(section)
+        if node is None:
+            node = raw[section] = {}
+        elif not isinstance(node, dict):
+            raise ConfigError(f"'{section}' must be a mapping")
+        node[key] = _coerce_override(item, keys[key], value)
+
+
 def _get(d: dict, section: str, key: str, default):
     return (d.get(section) or {}).get(key, default)
 
@@ -281,7 +327,8 @@ def _check_bounds(cfg: Config) -> None:
 # -------------------------------------------------------------------- loading
 
 def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
-                symbol: str, hedge_venue: str) -> Config:
+                symbol: str, hedge_venue: str,
+                overrides: Optional[List[str]] = None) -> Config:
     load_dotenv(env_file)
     try:
         with open(config_file) as fh:
@@ -291,6 +338,8 @@ def load_config(config_file: str = "config.yaml", env_file: str = ".env", *,
             f"config file '{config_file}' not found — copy config.example.yaml "
             f"to config.yaml and edit it / 未找到配置文件，请先复制 "
             f"config.example.yaml 为 config.yaml 并修改") from None
+    if overrides:
+        _apply_overrides(raw, overrides)
     _validate(raw, _SCHEMA)
 
     symbol = (symbol or "").strip()

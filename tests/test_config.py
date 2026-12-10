@@ -30,9 +30,9 @@ thresholds:
 """
 
 
-def load(yaml_text: str, symbol="SNDK", hedge="lighter-rh"):
+def load(yaml_text: str, symbol="SNDK", hedge="lighter-rh", overrides=None):
     return load_config(write_tmp(yaml_text), NO_ENV,
-                       symbol=symbol, hedge_venue=hedge)
+                       symbol=symbol, hedge_venue=hedge, overrides=overrides)
 
 
 def test_example_config_loads():
@@ -149,6 +149,53 @@ def test_min_notional_exceeds_max_rejected():
                  "  max_order_notional_usd: 10\n"
                  "  min_order_notional_usd: 100\n",
                  "must not exceed max_order_notional_usd")
+
+
+def test_set_overrides_types():
+    cfg = load(MINIMAL, overrides=["thresholds.upper_bps=6.5",
+                                  "recorder.enabled=false",
+                                  "logging.level=debug"])
+    assert cfg.upper_bps == 6.5
+    assert cfg.recorder_enabled is False
+    assert cfg.log_level == "DEBUG"
+
+
+def test_set_overrides_stack_on_yaml():
+    cfg = load(MINIMAL + "\nexecution:\n  max_consecutive_errors: 3\n",
+               overrides=["thresholds.lower_bps=1.25",
+                          "execution.max_consecutive_errors=5"])
+    assert cfg.upper_bps == 4.0 and cfg.lower_bps == 1.25
+    assert cfg.max_consecutive_errors == 5
+
+
+def test_set_unknown_key_rejected():
+    expect_error(MINIMAL, "unknown config key 'thresholds.nope'",
+                 overrides=["thresholds.nope=1"])
+    expect_error(MINIMAL, "unknown config key 'nope.x'",
+                 overrides=["nope.x=1"])
+
+
+def test_set_bad_value_rejected():
+    expect_error(MINIMAL, "--set 'thresholds.upper_bps=abc' must be a number",
+                 overrides=["thresholds.upper_bps=abc"])
+    expect_error(MINIMAL,
+                 "--set 'execution.max_consecutive_errors=1.5' must be an integer",
+                 overrides=["execution.max_consecutive_errors=1.5"])
+    expect_error(MINIMAL, "--set 'recorder.enabled=yes' must be true/false",
+                 overrides=["recorder.enabled=yes"])
+
+
+def test_set_bad_format_rejected():
+    for item in ("thresholds.upper_bps", "thresholds=1", "upper_bps=1",
+                 "a.b.c=1"):
+        expect_error(MINIMAL, "must be SECTION.KEY=VALUE", overrides=[item])
+
+
+def test_set_still_checked_after_override():
+    expect_error(MINIMAL, "must be > 0", overrides=["thresholds.upper_bps=0"])
+    expect_error(MINIMAL + "\nsizing:\n  max_order_notional_usd: 10\n",
+                 "must not exceed max_order_notional_usd",
+                 overrides=["sizing.min_order_notional_usd=100"])
 
 
 def test_invalid_env_int_rejected():

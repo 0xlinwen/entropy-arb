@@ -93,6 +93,10 @@ def main() -> None:
                    help="strategy config (default: config.yaml)")
     p.add_argument("--env-file", default=".env",
                    help="credentials file (default: .env)")
+    p.add_argument("--set", action="append", default=[], dest="overrides",
+                   metavar="SECTION.KEY=VALUE",
+                   help="override a config value, repeatable (validated like "
+                        "config.yaml) / 覆盖配置项，可重复（与配置文件同样校验）")
     p.add_argument("--record-only", action="store_true",
                    help="only collect minute data, run no strategy, send no "
                         "orders (needs no credentials)")
@@ -107,7 +111,8 @@ def main() -> None:
 
     try:
         cfg = load_config(args.config, args.env_file,
-                          symbol=args.symbol, hedge_venue=args.hedge)
+                          symbol=args.symbol, hedge_venue=args.hedge,
+                          overrides=args.overrides)
     except ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         sys.exit(2)
