@@ -139,7 +139,7 @@ git fetch origin && git merge origin/main
 ## 结束钩子 `hub track-check`
 
 只拦两项：送审超过 10 分钟还没审计、本轮最后一条派发方回复提到“之后要做”却没调过 `track` / `track_done`（同一回复只拦一次）→ 退出 2。其余只打印一行提示、退出 0：git 有活动但没有没结束的自记任务、
-关联任务（`until`）、部署记到最后一步还是 doing、规划没人跟（进行中、有没勾的步骤、没有未结束任务关联）、久没记进度（10 分钟；任何自动进度都重置计时，和工具结果共用节流，合计只提醒一次）。
+关联任务（`until`）、部署记到最后一步还是 doing、规划没人跟（进行中、有没勾的步骤、没有未结束任务关联）、久没记进度（10 分钟；只算进行中（doing）的自记任务，置 todo / blocked 后移出当前工作；任何自动进度都重置计时，和工具结果共用节流，合计只提醒一次）。
 承诺看 `transcript_path` 里本轮最后一条 `assistant` 文字块（`message.role=assistant`）；“这轮调过 `track` / `track_done`”看最后一条真正的用户输入（非 tool_result、非 isMeta）之后的 `tool_use`。超时、出错、读不到 transcript 放行。
 
 ## 执行端钩子 `hub progress-check`
