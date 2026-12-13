@@ -11,7 +11,7 @@
 
 ## 远程模式（`hub mcp --http`）
 
-云端会话直接连 `https://ws.lin-wen.com/mcp`（nginx 转到服务器上的 `hub mcp --http --listen 127.0.0.1:8770`，只听本机）。每个请求带 `Authorization: Bearer <devhub 令牌>`，按令牌角色给工具：dispatch 全套；view / audit 只读（`tools.py` 的 `READ_ONLY_TOOL_NAMES`）；其它（含 dev）为空并拒绝调用。服务器不存令牌、私钥和草稿；令牌只用于这一次请求。`memory_context` 没有本地仓库，读 devhub 上的项目文件，读不到会说明。
+云端会话直接连 `https://ws.lin-wen.com/mcp`（nginx 转到服务器上的 `hub mcp --http --listen 127.0.0.1:8770`，只听本机）。每个请求带 `Authorization: Bearer <devhub 令牌>`，按令牌角色给工具：dispatch 全套；view / audit 只读（`tools.py` 的 `READ_ONLY_TOOL_NAMES`）；其它（含 dev）为空并拒绝调用。服务器不存令牌、私钥和草稿；令牌只用于这一次请求。`memory_context` 没有本地仓库：读 devhub 上的项目文件，不读本机仓库和本机规划，读不到会说明。
 
 服务器代签（62 的 `devloop-mcp` 设了 `DEVLOOP_SERVER_SIGNING=1` 和 `DEVLOOP_SIGNING_KEY_FILE`）：写工具直接调用，一次完成，用服务器的 `ws-mcp` 钥匙签；新派发设备只要令牌。dev-1 和 repo-host 的信任名单里登记一次 `ws-mcp`（allow 含 merge）即可。没开代签时才走下面的两步签名。
 
@@ -73,13 +73,15 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 | `post_message` | 在任务（`task`）或讨论线程（`thread`）发签名留言，`wake` 不填时任务线程叫醒；运行中的任务默认不打断（记进度，由执行端跑一轮只读讨论回答），`interrupt=true` 才打断执行者；外部原因修好后发一条签名叫醒即可恢复；未签名只记进度。 |
 | `reset_branch` | 重置分支：`id` 必填，在任务线程发签名的【重置分支】指令；桥先推备份标签 `backup/dev-…-<sha12>` 再删远端 `dev/<任务号>`（只删这一个分支，备份标签推不上去就不删）。信任名单里派发方 `allow` 含 `branch` 才认（缺省不含）；回执 `【重置分支·回执】` 在同一线程。 |
 | `notify_owner` | 给所有者发 Lark 通知（`text` ≤1000 字，不挡工作）；没配地址返回 `sent: false`。 |
+| `ask_owner` | 待所有者定：记一条待定项，`question`、`recommend`、`deadline`（YYYY-MM-DD）、`category` 必填，`options` 可省；`category` = 普通 / 设计 / 部署 / 密钥 / 生产配置 / 删数据。 |
+| `decisions` | 待你定：`action=list` 列出待定项（含过期）；`action=notify` 发一条通知。 |
 | `track` | 把派发方自己做的事记在面板上（自记任务），见下“track”。 |
 | `track_done` | 自记任务收尾：`id` 必填，`note`、`merge_commit`、`pr_url`、收尾四项可省；收尾字段只在这里收（四项与门禁见 `docs/runbooks/closeout-gates.md`）。 |
-| `note` | 账号级随记：`action` = create / update / get / board / list；见下“随记”。 |
+| `note` | 账号级随记：`action` = create / update / get / board / list / books / book_create；见下“随记”。 |
 | `schedule_create` / `schedule` | 建定时任务（`every` 或 `cron` 二选一）/ `action=list`、`action=set`（要 `id`、`status`：active / paused / cancelled）。 |
 | `discussion` | 讨论记录：`action=create` / `update` / `get` / `list` / `archive` / `delete`，见下“讨论记录”。 |
 | `memory_context` | 完整记忆包（按需）：手上的工作、硬约束、偏好全文、安全红线、相关踩坑、进行中的规划、最近讨论。 |
-| `remote_config` | `action=trust_device`（`name` + 面板“本设备”的 `fingerprint`，`perm`：chat / task）、`untrust_device`（`name`）、`lark_webhook`（`url`）；细节见设备桥“网页聊天：登记设备”。 |
+| `remote_config` | `action=trust_device`（`name` + 面板“本设备”的 `fingerprint`，`perm`：chat / task）、`untrust_device`（`name`）、`lark_webhook`（`url`）、`trust_dispatcher`（`name` + `public_key` 公钥 PEM，`allow` / `workspaces` 可省）；细节见设备桥“网页聊天：登记设备”。 |
 
 `dispatch_task` 的非自明参数：
 
