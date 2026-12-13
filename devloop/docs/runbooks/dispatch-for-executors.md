@@ -9,6 +9,23 @@
 - 任务签 v2（含指派对象和整数 `proto`）；带 `cmd_timeout` 的命令任务签 5，带 `agent` 的签 4，只带 `model` 的签 3；桥比任务旧时先自更新，心跳报 `[桥协议] N`；派发时不再提示旧桥，看心跳的 `[桥协议] N` 判断（旧桥的任务会等它自更新后开工）。
 - 工作区：`pending` 不填只看本会话范围；其他工具依次用 `DEVLOOP_WORKSPACE`、`DEVHUB_WORKSPACE`、`devloop/state/project.json` 的 `workspace`，都没有报错。
 
+## Lark 地址（两个目标，不通用）
+
+- 账号级：`hub notify set` 写 devhub（面板「设置」也是这一份），服务端 `owner.notify` 用它转发；`hub notify get` 看配置状态，不显示地址。
+- 执行端直发：`remote_config` 的 `action=lark_webhook` 给执行端桥发签名指令，桥写 `device.env` 的 `DEVLOOP_LARK_WEBHOOK`；登记授权链接、新任务、冒用告警由桥直接发。
+
+两个地址互不影响：设一个不会改另一个；按“谁发这条通知”选。`hub notify send` 和 MCP `notify_owner` 是同一份实现（都走服务端 `owner.notify`）。
+
+## 设备登记：一条流程，三个入口
+
+网页聊天设备从上传公钥到本机认它，是一条流程的三步，三个入口各写一处、目标不同：
+
+1. `hub device register --name <设备名> --pem-file <公钥>`（面板「本设备」上传走同一个 `device.register`）——把 RSA-2048 公钥登记到 devhub 账号级，只说明“有这台设备”，本机还不信任。
+2. `hub trust device <设备名>`（在那台要接受它的 Mac 上）——从 devhub 取公钥、本地重算指纹、和面板核对后写本机信任名单 `~/.config/devloop/trusted/`（任务线和沟通线都认）。
+3. `remote_config` 的 `action=trust_device`（人不在 Mac 前，派发方远程做第 2 步）——签名 `device` 指令发给任务线的桥，桥验签后写同一份本机信任名单；`name` 用设备名，`fingerprint` 用面板显示的值，`perm` 选 `chat` / `task`。
+
+第 1 步必须先做；第 2、3 步目标相同（本机信任名单），选一个就行。删除用 `hub trust remove` 或 `remote_config` 的 `action=untrust_device`。
+
 ## 远程模式（`hub mcp --http`）
 
 云端会话直接连 `https://ws.lin-wen.com/mcp`（nginx 转到服务器上的 `hub mcp --http --listen 127.0.0.1:8770`，只听本机）。每个请求带 `Authorization: Bearer <devhub 令牌>`，按令牌角色给工具：dispatch 全套；view / audit 只读（`tools.py` 的 `READ_ONLY_TOOL_NAMES`）；其它（含 dev）为空并拒绝调用。服务器不存令牌、私钥和草稿；令牌只用于这一次请求。`memory_context` 没有本地仓库：读 devhub 上的项目文件，不读本机仓库和本机规划，读不到会说明。
