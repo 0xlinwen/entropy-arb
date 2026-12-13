@@ -261,7 +261,7 @@ devloop/bin/hub trust add mac.pub.pem --name mac --workspaces '/acme/*' --assign
 
 ## 定时任务
 
-`schedule_create`：固定间隔 `every: "10m"`（s/m/h/d）；日历时间 5 段 cron `cron: "0 9 * * 1"`，`tz` 默认 `+08:00`。可选 `gate`（退出码 0 就跳过这次；不在白名单 / 跑不了也算没通过、照常执行）、`until`（到期时间）、`start_now`。要改就取消后重建。
+`schedule_create`：固定间隔 `every: "10m"`（s/m/h/d）；日历时间 5 段 cron `cron: "0 9 * * 1"`，`tz` 默认 `+08:00`。必填同任务：`assignee`、`title`、`plan`、`acceptance`、`scope`、`verify`；没有派发方私钥直接拒绝。可选 `gate`（退出码 0 就跳过这次；不在白名单 / 跑不了也算没通过、照常执行）、`until`（到期时间）、`start_now`。要改就取消后重建；`hub schedule create` 走同一个工具、同一份检查。
 
 ## 安全规则（程序强制）
 
