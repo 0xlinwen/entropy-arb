@@ -32,6 +32,8 @@ devloop/bin/hub call --batch tasks.json                      # [[工具, 参数]
 
 `task.json` 就是 `dispatch_task` 的参数对象（`assignee`、`title`、`plan`、`acceptance`、`scope`、`verify` 等，字段见下面“工具”表）。输出每个工具一段：先一行 `--- <序号> OK|ERR <工具>`，再是工具返回的文本；`--json` 改输出 JSON 数组。任何一次返回错误退出 1，参数不是合法 JSON 退出 2。
 
+`hub audit` 和 `hub pending` 也走同一份：audit 的 `head_sha` 必填、`verdict` 只收 approved / changes_requested；pending 输出 MCP pending 的同一批条目（含补报异常），没有事项退出码 3。
+
 `hub create` 命令行派任务也走这个 `dispatch_task`（同样的规格行、scope 点名、大小、设计敏感路径检查）；`hub update --status done` / `--status cancelled` 分别走 `close_task` / `cancel_task` 的门禁（要 `--merge-commit` / `--reason`），不再直接改状态。
 
 `--batch` 中途出错不中断：后面的照常调，最后退出码 1（第 1 段就 ERR 也一样）。前后有依赖的调用要拆成单独命令，别塞进一个 `--batch`（比如先派任务再审计：派任务失败时审计没有任务号可审，照调也只会多报一个错）。
