@@ -15,13 +15,7 @@
 
 服务器代签（62 的 `devloop-mcp` 设了 `DEVLOOP_SERVER_SIGNING=1` 和 `DEVLOOP_SIGNING_KEY_FILE`）：写工具直接调用，一次完成，用服务器的 `ws-mcp` 钥匙签；新派发设备只要令牌。dev-1 和 repo-host 的信任名单里登记一次 `ws-mcp`（allow 含 merge）即可。没开代签时才走下面的两步签名。
 
-写工具两步签名（没开代签时）：第一步不带 `ts` / `signature` 调，返回 `{need_signature, ts, sign_payload, summary}`。先核对 `summary`（标题、工作区、指派对象、范围）和待签内容，再签（私钥只走管道，不落盘、不打印）：
-
-```bash
-printf %s "$payload" | openssl dgst -sha256 -sign <(printf %s "$DEVLOOP_SIGNING_KEY" | base64 -d) | base64 -w0
-```
-
-带同样参数 + `ts` + `signature` 再调一次即提交；参数被改过，签名在执行端验不过。`ts` 超过 10 分钟拒绝，重新第一步。一个工具要签多处时 `sign_payload` / `signature` 是同样顺序的列表。
+写工具两步签名（没开代签时）：见技能 `remote-sign`。
 
 远程 `ship` 不跑本机 git：签一条【合并任务】发到 `/acme/devloop` 的运维话题（令牌要有这个工作区的访问权），由 repo-host 合并。参数 `id`、`workspace`；`commit`（完整 40 位，默认取最新独立审计的 head）和 `repo`（默认 `0xlinwen/<项目名>`）可选；`batch` / `ready` / `merged` / `pr` 只在本机跑。第二步返回 `thread`、`result`（已发合并指令，等回执）和 `receipt`；回执看该运维话题：`【合并任务·回执】<任务号> ok <合并提交号>` 或 `fail <原因>`（面板或 `message.list`）。前提：repo-host 的信任名单给这把派发方钥匙 `allow` 含 `merge`。远程服务不改本机仓库和状态；`set_scope` 拒绝（每次调用带 `workspace`）；`close_task` / `track` 只改 devhub，规划勾步在本机做；`audit` 的 `head_sha` 只收完整 40 位。
 
@@ -37,6 +31,8 @@ devloop/bin/hub call --batch tasks.json                      # [[工具, 参数]
 ```
 
 `task.json` 就是 `dispatch_task` 的参数对象（`assignee`、`title`、`plan`、`acceptance`、`scope`、`verify` 等，字段见下面“工具”表）。输出每个工具一段：先一行 `--- <序号> OK|ERR <工具>`，再是工具返回的文本；`--json` 改输出 JSON 数组。任何一次返回错误退出 1，参数不是合法 JSON 退出 2。
+
+`hub create` 命令行派任务也走这个 `dispatch_task`（同样的规格行、scope 点名、大小、设计敏感路径检查）；`hub update --status done` / `--status cancelled` 分别走 `close_task` / `cancel_task` 的门禁（要 `--merge-commit` / `--reason`），不再直接改状态。
 
 `--batch` 中途出错不中断：后面的照常调，最后退出码 1（第 1 段就 ERR 也一样）。前后有依赖的调用要拆成单独命令，别塞进一个 `--batch`（比如先派任务再审计：派任务失败时审计没有任务号可审，照调也只会多报一个错）。
 
@@ -91,14 +87,14 @@ export DEVLOOP_WORKSPACES=/acme/tools/*    # 可选默认范围，逗号分隔�
 - `secrets` 任务只读令牌名；`model` 执行端 dsh 模型 `<路由>/<模型 id>`（协议 3）；`agent` 这次用的客户端 `dsh` / `claude` / `codex`（协议 4，走签名 refs，不填用本机默认；桥只在装了且沙箱一致时换，第一轮定下后返工 / 续跑不再变，做不到按默认并在进度说明）。
 - `expected_minutes` 预计分钟（1–1440，不签名，只算“久没动静”阈值；`from_task` 不能带）。
 - `for_task` 并进这个自记任务的 `until`（只认同一个工作区里本人记的、没结束的自记任务；devhub 工作区里派的任务带它会报“不在工作区 … 里”，这时单独 `track`）；`from_task` 把没结束的自记任务原地转成这个派出任务（同号，不和 `for_task`、`depends_on` 同用）。
-- `auto_close` 免审（没改代码自己关闭，改了照常送审；计划末尾自动追加免审步骤）；`size` 由程序按 scope 算（阈值见项目 policy 的 `large_modules` / `large_code_files`），只能往大标；算出或标了 `large` 都要配 `plan_step`，被拒时报错写明超了哪个阈值。
+- `auto_close` 免审（条件见派发方规则 3；计划末尾自动追加免审步骤）；`size` 由程序按 scope 算（阈值见项目 policy 的 `large_modules` / `large_code_files`），只能往大标；算出或标了 `large` 都要配 `plan_step`，被拒时报错写明超了哪个阈值。
 - `design` 设计敏感路径：`scope` 明写 `design_paths` 里的路径（默认 ARCHITECTURE、PROTOCOL、CONSTRAINTS、AGENTS、模板、knowledge、release.sh、install.sh）时要带已答的“设计”待定项编号（`ask_owner` 类别“设计”，答了它的状态是 done）；没带、还没答或被否决都拒，改 scope 同样重查。
 - `plan_first` 先出方案：执行端不改文件，用 `devctl lean done "<说明>" --blocked "方案待确认：<做法、改哪些文件、风险和替代方案>"` 交方案，`pending` 标 `plan_review`。
 
 `dispatch_task` 的写法规则：
 
 - `plan` 直接写“已查过：在 `文件` `函数`（行号），它现在做……，改这里”（行号写第 N 行 / L N / 文件:N 任一）；不熟、没深读的区域写“未查：在 `目录或文件` 里找什么”，至少带一个仓库路径或目录，例：`未查：在 devloop/lib/devbridge/ 里找收尾写进度的地方`。熟悉的写已查过、不熟的写未查，两者有其一即可；不为填已查过去深读。`verify` 只写一条（本框架仓库 `cd devloop && make verify`，装进项目写项目自己那条、只维护记忆写 `devloop/bin/devctl check`；要 macOS 能跑），全量由派发方合并前跑。
-- 只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`；不要写“只写 devloop/state/artifacts/<号>/summary.md”（执行者 worktree 里没有这个目录，summary 由 `lean done` 写到主仓库）。只读调查类免审任务（`auto_close` 且不带 `for_task`）的 `plan` 也要有 `方法：…` 和带仓库路径的 `已查过：…` 或 `未查：…` 各一行（不要求行号、不要求测试档），例：`方法：写一个脚本一次跑完所有文件的计时，结果写成表（文件、用时、建议）`、`未查：在 devloop/tests/ 里找重复准备`；部署任务（带 `for_task`，或标题以“部署”开头）、命令、配置令牌任务不查。
+- 只读 / 核对类任务让执行者把结果写进 `lean done` 的说明（可加 `--anomaly`），不改仓库文件的任务 `verify` 用 `git diff --quiet HEAD`；不要写“只写 devloop/state/artifacts/<号>/summary.md”（执行者 worktree 里没有这个目录，summary 由 `lean done` 写到主仓库）。只读调查类免审任务（`auto_close` 且不带 `for_task`）的 `plan` 按派发方规则 3 写“方法：…”和带仓库路径的“已查过：…”或“未查：…”各一行（不要求行号、不要求测试档）；部署任务（带 `for_task`，或标题以“部署”开头）、命令、配置令牌任务不查。
 - `plan` / `summary` / `acceptance` / `title` 里点名的文件不在 `scope` 直接拒（测试、文档按 `auto_scope` 算；命令、免审、配置令牌任务不查文件），字段超 devhub 上限也直接拒并报字数（上限见 `docs/runbooks/closeout-gates.md`）；和跑着的任务范围重叠时结果带 warning，只提示、照常派出。
 - 改代码的任务 `scope` 要带 `devloop/architecture.json`：改了场景引用的函数名、文件搬家或删文件，`test_arch` 的 `test_architecture_up_to_date` 会挂。
 - 任务偏大是关卡：看代码文件数（去掉测试、文档、配置）、验收条数（含 `make verify`、`测试通过`、`verify 通过` 的条目不数）。代码文件超过 6 个或验收超过 3 条要 `split_reason`，为空拒派，填了照常派出、理由拼进 summary（进签名）并仍带一行偏大说明。模块数不再只提示：按上面 `size` 的规则判，达到 `large_modules` 就要 `plan_step`（`arch.touched_module_names` 读 `devloop/architecture.json`）。命令、免审、配置令牌任务不查。是否拆按是否互不依赖判断。
@@ -217,7 +213,7 @@ PR 撤回：有人在撤回合并；先问原因；晚合并一轮
 
 ## 讨论记录（discussion）
 
-何时写、写什么见 `knowledge/PREFERENCES.md`「跟所有者沟通」；之后任何会话按编号读：
+何时写、写什么见 `devloop/docs/kit-preferences.md`「跟所有者沟通」；之后任何会话按编号读：
 
 ```bash
 devloop/bin/hub call discussion '{"action": "create", "title": "讨论记录与看板", "summary": "定了做法", "conclusions": ["看板还是四列"]}'
@@ -233,7 +229,7 @@ devloop/bin/hub call discussion '{"action": "archive", "id": "DSC-0001"}'       
 
 ## 执行者精简模式（唯一的执行方式）
 
-桥在每个任务的独立克隆里起执行者，执行端 MCP 只有 `report`、`peek`、`memory_context`。收尾核对用一条 `python3 tests/run.py test_a test_b`（点名相关测试；自带改动文件的 lint、并上按改动选出的测试、最后打 diff --stat），不用分几轮跑；执行者任务里不带测试名会被拒（全量归派发方）。执行者只改代码、只跑相关测试，做完 `devloop/bin/devctl lean done "<说明>" [--anomaly "…"] [--durable "…"] [--blocked "…"] [--kind input|failed]` 一条命令提交并写 summary；合 main、verify、勾验收、交接、送审由桥的程序收尾做；细节见设备桥“主管与更新”。
+桥在每个任务的独立克隆里起执行者，执行端 MCP 只有 `report`、`peek`、`memory_context`。收尾核对用一条 `python3 tests/run.py test_a test_b`（点名相关测试；自带改动文件的 lint、并上按改动选出的测试、最后打 diff --stat），不用分几轮跑；执行者任务里不带测试名会被拒（全量归派发方）。执行者只改代码、只跑相关测试，做完 `devloop/bin/devctl lean done "<说明>" [--anomaly "…"] [--durable "…"] [--blocked "…"] [--kind input|failed]` 一条命令提交并写 summary；其余收尾由桥的程序做（见 C-003）；细节见设备桥“主管与更新”。
 
 ## 本地派发方一次性配置（所有者在自己的普通终端里做；agent 不读、不转述私钥和令牌）
 
@@ -266,7 +262,7 @@ devloop/bin/hub trust add mac.pub.pem --name mac --workspaces '/acme/*' --assign
 ## 安全规则（程序强制）
 
 - 执行端只执行信任名单里派发方签过名、在范围内的任务、叫醒和返工意见，其余拒绝并上报。
-- 私钥和令牌不读、不转述、不贴进对话，MCP 也不返回。
+- 私钥和令牌按 C-010 处理；MCP 也不返回。
 
 ## 出问题怎么查
 
