@@ -1,0 +1,21 @@
+{
+  "workspace": "/acme/entropy-arb",
+  "kit": "coding",
+  "policy": {
+    "protected_paths": [
+      "AGENTS.md",
+      "ARCHITECTURE.md",
+      "CONSTRAINTS.md",
+      "REVIEW.md",
+      ".devstack.json",
+      "rules-kit/"
+    ],
+    "extra_checks": [
+      {
+        "name": "pytest",
+        "cmd": "TERM=xterm-256color .venv/bin/python -m pytest -q tests",
+        "when": "code"
+      }
+    ]
+  }
+}
