@@ -114,6 +114,15 @@
       ]
     },
     {
+      "id": "package",
+      "name": "包标记",
+      "layer": "本机进程",
+      "summary": "声明 entropy_arb 包与版本号",
+      "paths": [
+        "entropy_arb/__init__.py"
+      ]
+    },
+    {
       "id": "tests",
       "name": "测试",
       "layer": "本机进程",
