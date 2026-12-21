@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "reviewed": {
+    "commit": "9403264d8e12d38e4d6f6a31b19ab0b6463fd30e",
+    "at": "2026-12-21"
+  },
   "layers": [
     "操作者",
     "本机进程",
@@ -10,13 +14,14 @@
       "id": "owner",
       "name": "操作者",
       "layer": "操作者",
-      "summary": "填配置与密钥、选市场、看采集数据定阈值，决定是否实盘"
+      "summary": "填配置与密钥、选市场、看采集数据定阈值并离线回放，决定是否实盘"
     },
     {
       "id": "cli",
       "name": "命令行入口",
       "layer": "本机进程",
-      "summary": "解析 --symbol/--hedge/--record-only，装配配置与引擎并启动",
+      "entry": "main.py",
+      "summary": "解析 --symbol/--hedge/--record-only/--set，装配配置、仪表盘与引擎并启动",
       "paths": [
         "main.py"
       ]
@@ -25,7 +30,8 @@
       "id": "config",
       "name": "配置契约",
       "layer": "本机进程",
-      "summary": "校验 config.yaml 与 .env，未知键名直接报错",
+      "entry": "entropy_arb/config.py",
+      "summary": "校验 config.yaml 与 .env 及 --set 覆盖，未知键名直接报错",
       "paths": [
         "entropy_arb/config.py",
         "config.example.yaml",
@@ -36,6 +42,7 @@
       "id": "engine",
       "name": "策略主循环",
       "layer": "本机进程",
+      "entry": "entropy_arb/engine.py",
       "summary": "扫描两个方向的可成交溢价，发双腿吃单，做净敞口对冲与对账",
       "paths": [
         "entropy_arb/engine.py"
@@ -45,7 +52,8 @@
       "id": "book",
       "name": "盘口与套利规模",
       "layer": "本机进程",
-      "summary": "维护订单簿，按含手续费的可成交价格算单笔规模与预期收益",
+      "entry": "entropy_arb/book.py",
+      "summary": "维护订单簿，按含手续费与库存斜坡的可成交价格算单笔规模与预期收益",
       "paths": [
         "entropy_arb/book.py"
       ]
@@ -54,6 +62,7 @@
       "id": "feeds",
       "name": "官方行情订阅",
       "layer": "本机进程",
+      "entry": "entropy_arb/feeds.py",
       "summary": "订阅 Hyperliquid 与 zkLighter 官方 websocket，把盘口写进订单簿",
       "paths": [
         "entropy_arb/feeds.py"
@@ -63,6 +72,7 @@
       "id": "venue-hl",
       "name": "Hyperliquid 适配器",
       "layer": "本机进程",
+      "entry": "entropy_arb/venue_hl.py",
       "summary": "Entropy 与 tradexyz 腿：找市场、发 IOC 吃单、拉权益与仓位",
       "paths": [
         "entropy_arb/venue_hl.py"
@@ -72,6 +82,7 @@
       "id": "venue-lighter",
       "name": "Lighter 适配器",
       "layer": "本机进程",
+      "entry": "entropy_arb/venue_lighter.py",
       "summary": "Lighter 主网与 Robinhood 链腿：发带均价保护的市价单，异步确认成交",
       "paths": [
         "entropy_arb/venue_lighter.py"
@@ -81,6 +92,7 @@
       "id": "recorder",
       "name": "分钟数据采集",
       "layer": "本机进程",
+      "entry": "entropy_arb/recorder.py",
       "summary": "每秒采样两边盘口，每分钟写一行 CSV",
       "paths": [
         "entropy_arb/recorder.py"
@@ -90,7 +102,8 @@
       "id": "dashboard",
       "name": "终端仪表盘",
       "layer": "本机进程",
-      "summary": "显示两边盘口、持仓、盈亏、信号门槛与日志尾部",
+      "entry": "entropy_arb/dashboard.py",
+      "summary": "只读渲染两边盘口、持仓、盈亏、信号门槛与日志尾部（支持中英文）",
       "paths": [
         "entropy_arb/dashboard.py"
       ]
@@ -99,6 +112,7 @@
       "id": "analyze",
       "name": "阈值分析",
       "layer": "本机进程",
+      "entry": "tools/analyze.py",
       "summary": "读分钟数据算溢价分布与触发频率，输出 thresholds 建议",
       "paths": [
         "tools/analyze.py"
@@ -108,7 +122,8 @@
       "id": "replay",
       "name": "离线回放",
       "layer": "本机进程",
-      "summary": "按引擎同口径回放分钟数据，算触发次数与理论净收益",
+      "entry": "tools/replay.py",
+      "summary": "按引擎同口径回放分钟数据，算触发次数、理论净收益与最大仓位占比",
       "paths": [
         "tools/replay.py"
       ]
@@ -117,6 +132,7 @@
       "id": "package",
       "name": "包标记",
       "layer": "本机进程",
+      "entry": "entropy_arb/__init__.py",
       "summary": "声明 entropy_arb 包与版本号",
       "paths": [
         "entropy_arb/__init__.py"
@@ -126,7 +142,8 @@
       "id": "tests",
       "name": "测试",
       "layer": "本机进程",
-      "summary": "pytest 覆盖配置、盘口、采集器、引擎、仪表盘",
+      "entry": "tests/test_engine.py",
+      "summary": "pytest 覆盖配置、盘口、采集器、引擎、仪表盘、阈值分析与离线回放",
       "paths": [
         "tests/"
       ]
@@ -153,6 +170,11 @@
       "from": "cli",
       "to": "engine",
       "label": "校验后的配置"
+    },
+    {
+      "from": "cli",
+      "to": "dashboard",
+      "label": "启动只读终端面板"
     },
     {
       "from": "engine",
@@ -245,6 +267,33 @@
       "label": "调用链回归"
     }
   ],
+  "shared_cores": [
+    {
+      "id": "hurdle-math",
+      "name": "溢价门槛与库存斜坡公式",
+      "owner": "book",
+      "entry": "entropy_arb/book.py hurdle_bps",
+      "consumers": [
+        "engine",
+        "replay",
+        "dashboard"
+      ],
+      "status": "active",
+      "summary": "含双边手续费与库存斜坡的可成交溢价门槛计算，实盘引擎、离线回放与仪表盘共用单一实现"
+    },
+    {
+      "id": "config-contract",
+      "name": "配置契约与覆盖校验",
+      "owner": "config",
+      "entry": "entropy_arb/config.py load_config",
+      "consumers": [
+        "cli",
+        "replay"
+      ],
+      "status": "active",
+      "summary": "YAML 与 .env 严格 schema 校验及 --set 类型覆盖，实盘与回放共用单一配置入口"
+    }
+  ],
   "flows": [
     {
       "id": "record",
@@ -308,6 +357,16 @@
           "data": "logs/minutes.csv",
           "code": [
             "entropy_arb/recorder.py MinuteRecorder"
+          ]
+        },
+        {
+          "from": "engine",
+          "to": "dashboard",
+          "label": "实时展示",
+          "text": "终端渲染盘口与信号门槛",
+          "detail": "非 TTY 或带 --no-dashboard 时自动回退纯日志",
+          "code": [
+            "entropy_arb/dashboard.py Dashboard"
           ]
         }
       ]
@@ -506,6 +565,62 @@
           "detail": "中枢填错就是亏钱策略",
           "code": [
             "config.example.yaml thresholds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "name": "离线回放",
+      "steps": [
+        {
+          "from": "owner",
+          "to": "replay",
+          "label": "跑回放",
+          "text": "用已采分钟数据与配置离线模拟",
+          "data": "--symbol SNDK --hedge lighter-rh [--json]",
+          "code": [
+            "tools/replay.py main"
+          ]
+        },
+        {
+          "from": "replay",
+          "to": "config",
+          "label": "读配置",
+          "text": "复用严格校验加载阈值、费率与仓位上限",
+          "code": [
+            "entropy_arb/config.py load_config"
+          ]
+        },
+        {
+          "from": "recorder",
+          "to": "replay",
+          "label": "读数据",
+          "text": "加载采集器写下的分钟 CSV",
+          "detail": "文件不存在 → 提示先采集",
+          "data": "logs/minutes.csv",
+          "code": [
+            "tools/replay.py load_rows"
+          ]
+        },
+        {
+          "from": "replay",
+          "to": "book",
+          "label": "算门槛",
+          "text": "复用实盘同口径门槛与库存斜坡公式",
+          "code": [
+            "entropy_arb/book.py hurdle_bps",
+            "entropy_arb/book.py inventory_ramp_bps"
+          ]
+        },
+        {
+          "from": "replay",
+          "to": "owner",
+          "label": "出报告",
+          "text": "输出双方向触发次数、理论净收益与最大仓位占比",
+          "code": [
+            "tools/replay.py replay_rows",
+            "tools/replay.py format_text"
           ]
         }
       ]
