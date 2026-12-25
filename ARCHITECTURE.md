@@ -1,7 +1,7 @@
 # 方向与架构 ARCHITECTURE
 
 > 任务简报只给本文件的路径（派发方 / 讨论记忆包才带摘录）。它回答“要去哪、不去哪、哪些结构不能动”。
-> 机器可读模块与调用链地图见 `architecture.json`（用 `devstack arch map` / `devstack arch flow` 检索，改动模块或调用链须同步更新并通过 `devstack arch check --strict`）。
+> 模块依赖树与调用链地图由程序从源码实时 AST 动态派生（用 `devstack arch map` / `devstack arch flow` 检索，不再维护静态 `architecture.json`；改动顶层目录分工或核心约束须同步本文件并通过 `devstack arch check --strict`）。
 > 只有人或派发方能改（受保护路径）；执行者发现它与任务冲突时，停手并标记 blocked。
 > 本文件与旧任务的交接、代码注释说法不一致时，**以本文件为准**：交接是当时的历史记录，这里是整理后的现行结论。
 > 保持短（建议 ≤60 行）：写结论，不写过程。
